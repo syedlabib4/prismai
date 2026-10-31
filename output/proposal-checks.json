@@ -1,7 +1,7 @@
 {
-  "at": "2026-10-31T16:40:46.904Z",
-  "base": "http://127.0.0.1:4174",
-  "elapsedMs": 33335,
+  "at": "2026-10-31T19:53:19.454Z",
+  "base": "https://prismai-studio.vercel.app",
+  "elapsedMs": 60543,
   "checks": [
     "15+ catalog-listed model choices",
     "Account registration and guest-to-account session rotation",
@@ -26,8 +26,8 @@
         "ok": true,
         "text": "391",
         "correct": true,
-        "latencyMs": 1209,
-        "tokens": 128,
+        "latencyMs": 354,
+        "tokens": 154,
         "estimatedCostUSD": null,
         "error": null
       },
@@ -35,8 +35,8 @@
         "ok": true,
         "text": "391",
         "correct": true,
-        "latencyMs": 2619,
-        "tokens": 243,
+        "latencyMs": 578,
+        "tokens": 245,
         "estimatedCostUSD": null,
         "error": null
       },
@@ -44,9 +44,9 @@
         "ok": true,
         "text": "391",
         "correct": true,
-        "latencyMs": 1223,
-        "tokens": 186,
-        "estimatedCostUSD": 0.0000351,
+        "latencyMs": 224,
+        "tokens": 183,
+        "estimatedCostUSD": 0.0000342,
         "error": null
       }
     }
