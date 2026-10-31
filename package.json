@@ -1,0 +1,18 @@
+{
+  "name": "prismai-studio",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.cjs",
+    "test": "node --test backend/database.test.cjs"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^4.0.109",
+    "@ai-sdk/openai-compatible": "^3.0.82",
+    "ai": "^7.0.159",
+    "mongodb": "^6.20.0"
+  }
+}

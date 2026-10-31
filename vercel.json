@@ -1,0 +1,6 @@
+{
+  "buildCommand": "node build.cjs",
+  "outputDirectory": "public",
+  "functions": {"api/index.js": {"maxDuration": 120}},
+  "rewrites": [{"source": "/api/:path*", "destination": "/api/index"}]
+}
