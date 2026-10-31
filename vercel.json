@@ -1,6 +1,6 @@
 {
   "buildCommand": "node build.cjs",
   "outputDirectory": "public",
-  "functions": {"api/index.js": {"maxDuration": 120}},
+  "functions": {"api/index.js": {"maxDuration": 120, "includeFiles": "node_modules/{pdf-parse/dist/worker,pdfjs-dist/legacy/build,@napi-rs/canvas*}/**"}},
   "rewrites": [{"source": "/api/:path*", "destination": "/api/index"}]
 }

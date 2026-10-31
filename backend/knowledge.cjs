@@ -22,7 +22,18 @@ async function prepare(input,fail) {
     if(typeof input.data!=='string'||input.data.length>1500000)fail(400,'PDFs must be under 1 MB.');
     const data=Buffer.from(input.data,'base64');
     if(data.length>1000000||data.subarray(0,5).toString()!=='%PDF-')fail(400,'Invalid PDF or file exceeds 1 MB.');
-    const {PDFParse}=require('pdf-parse');const parser=new PDFParse({data,isEvalSupported:false});
+    // Explicitly initialize canvas globals and the bundled worker before pdf.js.
+    // Serverless tracing does not reliably discover these native/worker assets.
+    let parser;
+    try{
+      const {CanvasFactory,getData}=require('pdf-parse/worker');
+      const {PDFParse}=require('pdf-parse');
+      PDFParse.setWorker(getData());
+      parser=new PDFParse({data,isEvalSupported:false,CanvasFactory});
+    }catch(error){
+      console.warn(JSON.stringify({event:'pdf_dependency_unavailable',type:error.name,code:error.code||null,detail:providers.mask(String(error.message)).slice(0,300)}));
+      fail(503,'PDF extraction is unavailable in this deployment. Please use text or Markdown while the service is repaired.');
+    }
     try { const result=await parser.getText({first:25});text=result.text;parts=result.pages.flatMap((p,i)=>chunks(p.text,p.num||i+1));if(result.total>25)text+='\n[PDF extraction limited to the first 25 pages.]'; }
     catch {fail(400,'Could not extract PDF text. Encrypted and scanned PDFs require OCR and are not supported.');}
     finally {await parser.destroy();}
