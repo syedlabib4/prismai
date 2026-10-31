@@ -1,0 +1,59 @@
+{
+  "at": "2026-10-31T16:40:46.904Z",
+  "base": "http://127.0.0.1:4174",
+  "elapsedMs": 33335,
+  "checks": [
+    "15+ catalog-listed model choices",
+    "Account registration and guest-to-account session rotation",
+    "Cross-browser account sign-in",
+    "Semantic embeddings and cited document Q&A",
+    "PDF text extraction with page metadata",
+    "Evidence review and deterministic arithmetic mismatch detection",
+    "Verification UI",
+    "CSV statistics, Roman Urdu chart command, AI aggregate analysis",
+    "WebGL scene, AI geometry, Roman Urdu edit, save/load, WebXR entry control",
+    "Three-strategy labelled pilot evaluation",
+    "SUS scoring",
+    "Metadata-only audit history",
+    "Research UI and explicit unavailable Linux host state",
+    "Mobile overflow and zero uncaught page errors"
+  ],
+  "pilot": {
+    "question": "What is 17 multiplied by 23?",
+    "expected": "391",
+    "strategies": {
+      "single": {
+        "ok": true,
+        "text": "391",
+        "correct": true,
+        "latencyMs": 1209,
+        "tokens": 128,
+        "estimatedCostUSD": null,
+        "error": null
+      },
+      "fixed": {
+        "ok": true,
+        "text": "391",
+        "correct": true,
+        "latencyMs": 2619,
+        "tokens": 243,
+        "estimatedCostUSD": null,
+        "error": null
+      },
+      "adaptive": {
+        "ok": true,
+        "text": "391",
+        "correct": true,
+        "latencyMs": 1223,
+        "tokens": 186,
+        "estimatedCostUSD": 0.0000351,
+        "error": null
+      }
+    }
+  },
+  "limitations": [
+    "No physical WebXR headset was available.",
+    "Linux gateway not deployed or runtime-tested.",
+    "Pilot results are not a research validation study."
+  ]
+}

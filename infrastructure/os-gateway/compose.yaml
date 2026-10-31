@@ -1,0 +1,31 @@
+services:
+  gateway:
+    build: .
+    container_name: prism-os-gateway
+    restart: unless-stopped
+    environment:
+      OS_GATEWAY_TOKEN: ${OS_GATEWAY_TOKEN:?Set a random token of at least 32 characters}
+      PUBLIC_ORIGIN: https://${DESKTOP_HOST:?Set a desktop hostname}
+      GATEWAY_CONTAINER: prism-os-gateway
+      MAX_SESSIONS: 2
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - gateway-state:/state
+    networks: [front]
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DESKTOP_HOST: ${DESKTOP_HOST}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [front]
+networks:
+  front:
+volumes:
+  gateway-state:
+  caddy-data:
+  caddy-config:

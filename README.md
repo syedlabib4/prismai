@@ -1,23 +1,42 @@
-# PrismAI interactive prototype
+# PrismAI
 
-Live deployment: https://prismai-studio.vercel.app
+Live app: https://prismai-studio.vercel.app
 
-For a friend review, test responsive navigation, CSV upload/chart/export, privacy masking, and 3D scene controls. Chat, model comparison, and saved documents additionally require the hosted MongoDB connection to be healthy. The app displays a connection notice when those features are unavailable. No API keys are required in the browser.
+PrismAI is a deployed multi-model workspace implementing the main interactive modules from the FYP proposal. The main application uses a JavaScript frontend and Node.js API on Vercel, with MongoDB Atlas persistence. The proposal's React/Next.js and FastAPI main-stack migration has not been performed.
 
-Run `npm install`, copy `.env.example` to `.env` and configure the server-only MongoDB URI, then run `npm start` and open http://localhost:4173. Without database configuration the frontend still works as a local prototype. `GET /api/health` reports database readiness without exposing credentials and returns 503 until a connection can be verified.
+## Implemented
 
-The original Sites preview is static and does not execute this Node server. The Vercel deployment supports the API with `api/index.js`; configure the server-only variables listed in `.env.example` through Vercel project settings. `node build.cjs` copies only four explicit public assets, excluding credentials and backend files.
+- Guest workspaces and email/password accounts with cross-device access, salted scrypt hashes, session rotation, and scoped data.
+- 15+ live-catalog model choices across five providers, side-by-side batched comparison, measured routing, latency/token statistics, and known price estimates. Availability and quotas vary; Mistral previously returned 429.
+- Claim extraction and source-supported review, exact-quote checks, deterministic arithmetic verification, and disagreement review. Evidence coverage is explicitly not calibrated truth confidence.
+- Text/Markdown/PDF extraction, approved semantic embeddings, hybrid retrieval, and document Q&A with traceable excerpts and citation numbers. No OCR.
+- Browser-local CSV analysis, bar/line/pie charts, descriptive statistics, AI commentary on aggregates, chart PNG, CSV and HTML report exports, and browser PDF printing.
+- English/Urdu/Roman Urdu typed commands and browser speech commands for charts and objects. Speech recognition depends on the browser and needs real microphone/language QA.
+- Real Three.js geometry, multiple objects, transforms, animations, validated AI scene generation, scene save/load/import/export, and WebXR entry on supported devices. No physical headset testing has been completed.
+- Metadata-only audit history and masking of common personal-data patterns, labelled secrets, API key patterns and Luhn-valid payment numbers.
+- Pilot single/fixed/adaptive evaluation, operational metrics, result export, SUS form and scoring, unit tests and GitHub CI.
+- A separate FastAPI/Docker Linux desktop gateway implementation under `infrastructure/os-gateway`. It is not hosted or runtime-validated yet.
 
-Implemented: responsive workspace, real chat and side-by-side comparison through Groq, OpenRouter, Mistral, Cloudflare Workers AI, and Google adapters; MongoDB conversation and document persistence; exact-term document search with paragraph sources; quoted CSV parsing and export; CSS scene controls; optional browser speech recognition; server-side sensitive-pattern masking.
+## Run locally
 
-An HttpOnly, SameSite=Strict browser session scopes database operations. It expires after 30 days. It is not a cross-device user account. Clearing cookies loses access to saved records. Production cookies require HTTPS. Writes require a matching Origin; AI requests have input/output bounds, provider timeouts, zero automatic retries, and a MongoDB-backed per-session limit of 30 requests/hour. Each comparison can call up to five providers. Public production use still needs account-based quotas and abuse controls.
+Use Node 24. Run `npm ci --ignore-scripts`, copy `.env.example` to `.env`, configure server-only variables, run `node build.cjs`, then `npm start`. Open http://localhost:4173. Never copy credentials into browser assets or GitHub. MongoDB's hosted connection was restored after the Atlas access-list update; `GET /api/health` reports current readiness.
 
-Adaptive routing is an explicit task heuristic with up to one availability fallback, not a learned accuracy/cost optimizer. Model responses are not independently verified. Document search is exact-term retrieval, not embedding-based RAG. Evidence verification, generative 3D, immersive WebXR, Linux provisioning, and full account authentication remain future work.
+## Limits and unfinished requirements
 
-Connection checks on 2026-10-31: MongoDB connected locally; Groq GPT-OSS, OpenRouter free routing, Cloudflare Llama 3.3, and Google Gemini 3.5 Flash Lite returned live responses. Mistral returned HTTP 429. Provider errors are shown rather than replaced with fabricated answers. Model IDs can be changed with the optional environment overrides.
+- Main-stack migration to React/Next.js + FastAPI, or supervisor-approved methodology revision.
+- Dedicated Linux container host, domain and gateway configuration before real desktop sessions can launch. Local Docker's Linux engine was not running during implementation.
+- A representative independently labelled dataset, held-out comparison study, verification precision/recall, confidence calibration, privacy-leakage tests, performance studies, participant usability evaluation, physical headset tests, final academic report and presentation.
+- Email verification, password recovery, application-level document encryption, broader contextual PII/NER, and external security review.
 
-Hosted connection blocker: Vercel can serve the backend and load all provider configuration, but Atlas connections fail with `MongoNetworkError` / `ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR` on all replica members. The same credentials and driver connect locally. Node 24, explicit IPv4, longer timeouts, and a certificate-validated TLS 1.2 compatibility check did not resolve it. The user reports Atlas access from anywhere is already enabled. No certificate checks were disabled. Further diagnosis needs Atlas-side connection/network diagnostics or hosting support; do not assume credentials or IP allowlisting are the cause. Chat, comparison and persistence fail closed until MongoDB connectivity is restored.
+The prototype does not train foundational models. A catalog-listed model is not guaranteed available. Model agreement is not truth. The evaluation pilot does not establish that the adaptive router is more accurate or cheaper.
 
-Validation: `npm test` checks database configuration; `node --env-file=.env backend/smoke.cjs` makes short provider calls. `backend/check-live.cjs` uses the local bundled browser to test real chat, persistence after reload, upload/search/delete, cross-session isolation, unauthenticated access rejection, comparison, and mobile overflow. This live integration check makes real model calls and creates/deletes test records.
+## Documentation and verification
 
-Voice recognition may use the browser provider's remote service. Google Fonts is optional and has system fallbacks. Secrets are stored only in ignored `.env` locally or the deployment host's server-side environment settings.
+- `docs/ARCHITECTURE.md`: architecture, endpoints, data boundaries, limits and routing method.
+- `docs/EVALUATION.md`: reproducible evaluation plan and known measurement limitations.
+- `docs/FYP-STATUS.md`: requirement-by-requirement implementation status and demo checklist.
+- `output/proposal-checks.json`: observed temporary-account integration results, not fabricated research data.
+- `npm test`: unit tests; `node build.cjs`: public asset build with local Three.js assets and licensing.
+- `node --env-file=.env backend/check-proposal.cjs`: current live integration test using the available local bundled browser runtime. Creates and deletes its own account data and makes bounded AI calls. Set `PRISM_TEST_URL` for a different deployment.
+
+The original `backend/check-live.cjs` targets the earlier UI. `.github/workflows/ci.yml` runs the current unit suite and build without live credentials.
