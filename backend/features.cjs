@@ -60,14 +60,7 @@ async function handle(path,req,db,owner,input,fail,limit) {
     if(!Array.isArray(input?.answers)||input.answers.length!==10||input.answers.some(v=>!Number.isInteger(v)||v<1||v>5))fail(400,'Answer all 10 survey questions from 1 to 5.');
     const score=input.answers.reduce((sum,x,i)=>sum+(i%2===0?x-1:5-x),0)*2.5;await db.collection('surveys').insertOne({owner,answers:input.answers,score,at:new Date()});return {score,notice:'SUS score is on a 0–100 scale, not a percentage. This is one respondent, not a usability study.'};
   }
-  if(path==='/api/environments'&&req.method==='GET')return {configured:Boolean(process.env.OS_GATEWAY_URL&&process.env.OS_GATEWAY_TOKEN),templates:['ubuntu','alpine']};
-  if(path==='/api/environments'&&req.method==='POST'){
-    if(!['ubuntu','alpine'].includes(input?.template))fail(400,'Unsupported Linux template.');
-    if(!process.env.OS_GATEWAY_URL||!process.env.OS_GATEWAY_TOKEN)fail(503,'A separate Linux container host is required. Deploy infrastructure/os-gateway and configure OS_GATEWAY_URL and OS_GATEWAY_TOKEN.');
-    if(!process.env.OS_GATEWAY_URL.startsWith('https://'))fail(503,'The OS gateway requires HTTPS.');
-    await limit(db,owner);
-    try{const response=await fetch(new URL('/sessions',process.env.OS_GATEWAY_URL),{method:'POST',headers:{Authorization:'Bearer '+process.env.OS_GATEWAY_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({owner,template:input.template}),signal:AbortSignal.timeout(60000)});if(!response.ok)fail(502,'The Linux host could not provision the session.');const session=await response.json();const url=new URL(session.url);if(url.origin!==new URL(process.env.OS_GATEWAY_URL).origin)fail(502,'Gateway returned an unexpected desktop origin.');await accounts.audit(db,owner,'linux_session_requested',{template:input.template});return {url:url.href,expiresAt:session.expiresAt};}catch(e){if(e.status)throw e;fail(502,'The Linux host is unavailable.');}
-  }
+  if(path==='/api/environments')return require('./environments.cjs').handle(req,db,owner,input,fail,limit);
   return undefined;
 }
 module.exports={handle,pilot};

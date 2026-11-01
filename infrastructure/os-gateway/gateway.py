@@ -85,9 +85,36 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
 
 
+@app.get("/status")
+async def status(request: Request):
+    if not hmac.compare_digest(request.headers.get("authorization", ""), "Bearer " + TOKEN):
+        raise HTTPException(401, "Unauthorized")
+    async with lock:
+        await asyncio.to_thread(cleanup)
+        available = []
+        for template, image in IMAGES.items():
+            try:
+                await asyncio.to_thread(client.images.get, image)
+                available.append(template)
+            except docker.errors.ImageNotFound:
+                pass
+        return {"templates": available, "capacity": LIMIT, "active": state.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]}
+
+
 class Launch(BaseModel):
     owner: str = Field(min_length=16, max_length=100, pattern=r"^[a-zA-Z0-9:-]+$")
     template: str
+
+
+@app.post("/sessions/stop")
+async def stop(data: Launch, request: Request):
+    if not hmac.compare_digest(request.headers.get("authorization", ""), "Bearer " + TOKEN):
+        raise HTTPException(401, "Unauthorized")
+    async with lock:
+        row = state.execute("SELECT * FROM sessions WHERE owner = ?", (data.owner,)).fetchone()
+        if row:
+            await asyncio.to_thread(remove, row)
+    return {"ok": True}
 
 
 @app.post("/sessions")

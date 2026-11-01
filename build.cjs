@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 fs.mkdirSync('public', { recursive: true });
-for (const name of ['index.html', 'style.css', 'app.js', 'backend-client.js','advanced.js','advanced.css','scene-studio.mjs','privacy.js','charts.js','data-engine.js','analytics.js']) fs.copyFileSync('dist/' + name, 'public/' + name);
+for (const name of ['index.html', 'style.css', 'app.js', 'backend-client.js','advanced.js','advanced.css','scene-studio.mjs','privacy.js','charts.js','data-engine.js','analytics.js','environments.js']) fs.copyFileSync('dist/' + name, 'public/' + name);
 for(const target of ['dist/vendor','public/vendor']){
   fs.mkdirSync(target,{recursive:true});
   for(const name of ['three.module.js','three.core.js'])fs.copyFileSync('node_modules/three/build/'+name,target+'/'+name);

@@ -12,3 +12,25 @@ This FastAPI/Docker service provisions Ubuntu XFCE and Alpine XFCE desktop conta
 Each session has its own internal Docker network, 2 GB RAM limit, one CPU, PID limit, no host mounts, no published desktop ports, and a one-hour expiry. The gateway's capability URL grants access until expiry. Cookies and original authorization headers are not forwarded to desktops. Containers have no internet access by default. Desktop files are ephemeral. The Docker socket is mounted only in the trusted gateway, and makes that service highly privileged; it must be protected and patched. Disk quotas and hostile-code VM isolation need host-level configuration before public untrusted use.
 
 References: [LinuxServer webtop](https://docs.linuxserver.io/images/docker-webtop/), [FastAPI WebSockets](https://fastapi.tiangolo.com/advanced/websockets/).
+
+## Temporary Windows laptop demo
+
+The laptop configuration uses Docker Desktop's Linux engine and a Cloudflare Quick Tunnel. It does not require opening router ports or purchasing hosting. It supports two concurrent isolated one-hour sessions. Only images already downloaded on the host are enabled in PrismAI. The current demo has Ubuntu XFCE; Alpine stays disabled until its image is available.
+
+Keep Docker Desktop, `prism-os-gateway`, and `prism-os-tunnel` running, and keep the laptop awake and online. The manually launched `prism-linux-demo` container is separate from friend sessions. Friends use **OS environments → Launch desktop** at the public PrismAI site; the desktop opens in a new tab. **End session** destroys that workspace and its temporary files. Internet access inside desktops is disabled.
+
+Local gateway settings live in the ignored `.env.laptop` file. Never commit or share this file. `OS_GATEWAY_URL` and the matching `OS_GATEWAY_TOKEN` must also be server-only production environment variables in Vercel. The quick tunnel address can change when the tunnel process restarts; update both `PUBLIC_ORIGIN` in `.env.laptop` and `OS_GATEWAY_URL` in Vercel, then recreate the gateway and redeploy the app. [Quick Tunnels are temporary development endpoints](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
+
+To stop external demo access without affecting the manual local desktop:
+
+```powershell
+docker stop prism-os-tunnel
+```
+
+To rebuild or restart the gateway with the existing private configuration, run from the repository root:
+
+```powershell
+docker compose -f infrastructure/os-gateway/compose.laptop.yaml up --build -d
+```
+
+Stopping the gateway does not immediately delete existing desktop containers. End active sessions from PrismAI first; expired desktops are removed when the gateway is running. Container isolation is appropriate for this trusted friend demo; use a hardened dedicated host for broader public use.
