@@ -1,0 +1,47 @@
+{
+  "at": "2026-11-01T14:16:46.961Z",
+  "base": "https://prismai-studio.vercel.app",
+  "checks": [
+    {
+      "check": "Unauthenticated /api/documents",
+      "status": "pass"
+    },
+    {
+      "check": "Unauthenticated /api/conversations",
+      "status": "pass"
+    },
+    {
+      "check": "Unauthenticated /api/audit",
+      "status": "pass"
+    },
+    {
+      "check": "Unauthenticated /api/scenes",
+      "status": "pass"
+    },
+    {
+      "check": "Unauthenticated /api/research",
+      "status": "pass"
+    },
+    {
+      "check": "Forged session rejected",
+      "status": "pass"
+    },
+    {
+      "check": "Cross-origin write rejected",
+      "status": "pass"
+    },
+    {
+      "check": "Private cookie attributes",
+      "status": "pass"
+    },
+    {
+      "check": "Executable expression rejected",
+      "status": "pass"
+    },
+    {
+      "check": "Malformed scene prompt rejected",
+      "status": "pass"
+    }
+  ],
+  "limitations": "Targeted functional security checks, not penetration testing. Does not establish resistance to all abuse, prompt injection, contextual PII leakage, or OS escape."
+}

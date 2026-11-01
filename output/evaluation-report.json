@@ -1,0 +1,142 @@
+{
+  "at": "2026-11-01T14:17:58.881Z",
+  "datasetVersion": 1,
+  "split": "heldout",
+  "scope": "Small synthetic arithmetic pilot, not representative FYP research or a calibration study.",
+  "base": "https://prismai-studio.vercel.app",
+  "results": [
+    {
+      "id": "arithmetic-001",
+      "question": "What is 11 plus 3?",
+      "expected": "14",
+      "strategies": {
+        "single": {
+          "ok": true,
+          "text": "14",
+          "correct": true,
+          "latencyMs": 505,
+          "tokens": 147,
+          "estimatedCostUSD": null,
+          "error": null
+        },
+        "fixed": {
+          "ok": true,
+          "text": "14",
+          "correct": true,
+          "latencyMs": 648,
+          "tokens": 204,
+          "estimatedCostUSD": null,
+          "error": null
+        },
+        "adaptive": {
+          "ok": true,
+          "text": "14",
+          "correct": true,
+          "latencyMs": 356,
+          "tokens": 162,
+          "estimatedCostUSD": 0.000028125,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "arithmetic-006",
+      "question": "What is 46 multiplied by 21?",
+      "expected": "966",
+      "strategies": {
+        "single": {
+          "ok": true,
+          "text": "966",
+          "correct": true,
+          "latencyMs": 368,
+          "tokens": 176,
+          "estimatedCostUSD": null,
+          "error": null
+        },
+        "fixed": {
+          "ok": true,
+          "text": "966",
+          "correct": true,
+          "latencyMs": 638,
+          "tokens": 264,
+          "estimatedCostUSD": null,
+          "error": null
+        },
+        "adaptive": {
+          "ok": true,
+          "text": "966",
+          "correct": true,
+          "latencyMs": 452,
+          "tokens": 181,
+          "estimatedCostUSD": 0.0000336,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "arithmetic-011",
+      "question": "What is 3159 divided by 39?",
+      "expected": "81",
+      "strategies": {
+        "single": {
+          "ok": true,
+          "text": "81",
+          "correct": true,
+          "latencyMs": 533,
+          "tokens": 210,
+          "estimatedCostUSD": null,
+          "error": null
+        },
+        "fixed": {
+          "ok": true,
+          "text": "81",
+          "correct": true,
+          "latencyMs": 587,
+          "tokens": 262,
+          "estimatedCostUSD": null,
+          "error": null
+        },
+        "adaptive": {
+          "ok": true,
+          "text": "81",
+          "correct": true,
+          "latencyMs": 263,
+          "tokens": 144,
+          "estimatedCostUSD": 0.000022275,
+          "error": null
+        }
+      }
+    }
+  ],
+  "summary": {
+    "single": {
+      "cases": 3,
+      "exactMatchAccuracy": 1,
+      "failureRate": 0,
+      "meanLatencyMs": 468.6666666666667,
+      "costCompleteness": 0,
+      "knownEstimatedCostUSD": 0
+    },
+    "fixed": {
+      "cases": 3,
+      "exactMatchAccuracy": 1,
+      "failureRate": 0,
+      "meanLatencyMs": 624.3333333333334,
+      "costCompleteness": 0,
+      "knownEstimatedCostUSD": 0
+    },
+    "adaptive": {
+      "cases": 3,
+      "exactMatchAccuracy": 1,
+      "failureRate": 0,
+      "meanLatencyMs": 357,
+      "costCompleteness": 1,
+      "knownEstimatedCostUSD": 0.000084
+    }
+  },
+  "limitations": [
+    "Unknown provider prices prevent a complete cost comparison.",
+    "Exact matching does not assess paraphrases or source entailment.",
+    "No conclusion about general adaptive superiority is justified by this sample."
+  ]
+}

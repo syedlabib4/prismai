@@ -1,5 +1,11 @@
 # Evaluation plan and reproducibility
 
+## Reproducible added tools
+
+Run `node scripts/prepare-evaluation.cjs` to regenerate version 1 synthetic fixtures. Run `node scripts/run-evaluation.cjs 3` for three real-provider held-out arithmetic cases across the three strategies. This consumes provider quota/credits and does not establish representative quality. Run `node scripts/check-security.cjs` for hosted access/origin checks and `node scripts/check-privacy.cjs` for synthetic masking/leakage fixtures, including deliberately documented contextual-name/address gaps.
+
+Calibration input is a JSON array of `{id, split, score, label}` rows. `split` must be `development` or `heldout`, `score` is an uncalibrated probability-like score in [0,1], and `label` is independently established correctness (0 or 1). Run `node scripts/calibrate.cjs predictions.json`. It fits only on development labels and reports held-out Brier/ECE before and after. It rejects insufficient or overlapping IDs and does not deploy its model automatically. Do not label predictions with the same reviewer whose confidence is being calibrated.
+
 ## Available pilot
 
 The Research & evaluation screen runs identical short-answer tasks through a selected single model, a fixed set (Groq + Cloudflare + Google), and the adaptive router. It stores model outputs, failure states, elapsed time, tokens, and known cost estimates. Fixed selection uses normalized majority output with deterministic first-model tie breaking; it does not use the labelled answer to choose an output. The score is normalized exact match, which can mark valid paraphrases as incorrect. The built-in five-case dataset is a software smoke test, not a representative benchmark.

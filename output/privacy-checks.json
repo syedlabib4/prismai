@@ -1,0 +1,77 @@
+{
+  "at": "2026-11-01T14:18:47.947Z",
+  "scope": "Synthetic local pattern-leakage fixtures; no real personal data and no provider calls.",
+  "results": [
+    {
+      "id": "email",
+      "kind": "supported-pattern",
+      "redacted": true,
+      "expectedMarkerFound": true,
+      "sensitiveTextRemains": null
+    },
+    {
+      "id": "cnic",
+      "kind": "supported-pattern",
+      "redacted": true,
+      "expectedMarkerFound": true,
+      "sensitiveTextRemains": null
+    },
+    {
+      "id": "phone",
+      "kind": "supported-pattern",
+      "redacted": true,
+      "expectedMarkerFound": true,
+      "sensitiveTextRemains": null
+    },
+    {
+      "id": "international-phone",
+      "kind": "supported-pattern",
+      "redacted": true,
+      "expectedMarkerFound": true,
+      "sensitiveTextRemains": null
+    },
+    {
+      "id": "payment",
+      "kind": "supported-pattern",
+      "redacted": true,
+      "expectedMarkerFound": true,
+      "sensitiveTextRemains": null
+    },
+    {
+      "id": "labelled-secret",
+      "kind": "supported-pattern",
+      "redacted": true,
+      "expectedMarkerFound": true,
+      "sensitiveTextRemains": null
+    },
+    {
+      "id": "api-key-shape",
+      "kind": "supported-pattern",
+      "redacted": true,
+      "expectedMarkerFound": true,
+      "sensitiveTextRemains": null
+    },
+    {
+      "id": "contextual-name",
+      "kind": "known-gap",
+      "redacted": false,
+      "expectedMarkerFound": null,
+      "sensitiveTextRemains": true
+    },
+    {
+      "id": "contextual-address",
+      "kind": "known-gap",
+      "redacted": false,
+      "expectedMarkerFound": null,
+      "sensitiveTextRemains": true
+    },
+    {
+      "id": "ordinary-control",
+      "kind": "negative-control",
+      "redacted": false,
+      "expectedMarkerFound": null,
+      "sensitiveTextRemains": null
+    }
+  ],
+  "limitations": "Contextual names and addresses remain unmasked. This is not a comprehensive privacy leakage evaluation and does not establish complete PII protection."
+}

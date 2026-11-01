@@ -1,0 +1,538 @@
+{
+  "version": 1,
+  "scope": "Synthetic development fixture. Not representative FYP research data.",
+  "cases": [
+    {
+      "id": "arithmetic-001",
+      "split": "heldout",
+      "category": "arithmetic",
+      "question": "What is 11 plus 3?",
+      "expected": "14",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-002",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 18 multiplied by 14?",
+      "expected": "252",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-003",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 625 divided by 25?",
+      "expected": "25",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-004",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 68 minus 36?",
+      "expected": "32",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-005",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 39 plus 10?",
+      "expected": "49",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-006",
+      "split": "heldout",
+      "category": "arithmetic",
+      "question": "What is 46 multiplied by 21?",
+      "expected": "966",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-007",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 1696 divided by 32?",
+      "expected": "53",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-008",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 66 minus 6?",
+      "expected": "60",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-009",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 67 plus 17?",
+      "expected": "84",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-010",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 74 multiplied by 28?",
+      "expected": "2072",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-011",
+      "split": "heldout",
+      "category": "arithmetic",
+      "question": "What is 3159 divided by 39?",
+      "expected": "81",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-012",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 101 minus 13?",
+      "expected": "88",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-013",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 12 plus 24?",
+      "expected": "36",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-014",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 19 multiplied by 35?",
+      "expected": "665",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-015",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 234 divided by 9?",
+      "expected": "26",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-016",
+      "split": "heldout",
+      "category": "arithmetic",
+      "question": "What is 53 minus 20?",
+      "expected": "33",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-017",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 40 plus 31?",
+      "expected": "71",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-018",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 47 multiplied by 5?",
+      "expected": "235",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-019",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 864 divided by 16?",
+      "expected": "54",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-020",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 88 minus 27?",
+      "expected": "61",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-021",
+      "split": "heldout",
+      "category": "arithmetic",
+      "question": "What is 68 plus 38?",
+      "expected": "106",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-022",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 75 multiplied by 12?",
+      "expected": "900",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-023",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 1886 divided by 23?",
+      "expected": "82",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-024",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 123 minus 34?",
+      "expected": "89",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-025",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 13 plus 8?",
+      "expected": "21",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-026",
+      "split": "heldout",
+      "category": "arithmetic",
+      "question": "What is 20 multiplied by 19?",
+      "expected": "380",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-027",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 810 divided by 30?",
+      "expected": "27",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-028",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 38 minus 4?",
+      "expected": "34",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-029",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 41 plus 15?",
+      "expected": "56",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-030",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 48 multiplied by 26?",
+      "expected": "1248",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-031",
+      "split": "heldout",
+      "category": "arithmetic",
+      "question": "What is 2035 divided by 37?",
+      "expected": "55",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-032",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 73 minus 11?",
+      "expected": "62",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-033",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 69 plus 22?",
+      "expected": "91",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-034",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 76 multiplied by 33?",
+      "expected": "2508",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-035",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 581 divided by 7?",
+      "expected": "83",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-036",
+      "split": "heldout",
+      "category": "arithmetic",
+      "question": "What is 108 minus 18?",
+      "expected": "90",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-037",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 14 plus 29?",
+      "expected": "43",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-038",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 21 multiplied by 3?",
+      "expected": "63",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-039",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 392 divided by 14?",
+      "expected": "28",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "arithmetic-040",
+      "split": "development",
+      "category": "arithmetic",
+      "question": "What is 60 minus 25?",
+      "expected": "35",
+      "labelMethod": "deterministic integer arithmetic"
+    },
+    {
+      "id": "retrieval-1",
+      "split": "development",
+      "category": "retrieval",
+      "language": "en",
+      "reference": "The approved project code is Aurora.",
+      "question": "What is the approved project code?",
+      "expected": "Aurora",
+      "labelMethod": "explicit synthetic source"
+    },
+    {
+      "id": "retrieval-2",
+      "split": "development",
+      "category": "retrieval",
+      "language": "ur",
+      "reference": "منظور شدہ منصوبے کا کوڈ Aurora ہے۔",
+      "question": "منظور شدہ منصوبے کا کوڈ کیا ہے؟",
+      "expected": "Aurora",
+      "labelMethod": "explicit synthetic source"
+    },
+    {
+      "id": "retrieval-3",
+      "split": "heldout",
+      "category": "retrieval",
+      "language": "roman-ur",
+      "reference": "Manzoor shuda project ka code Aurora hai.",
+      "question": "Project ka code kya hai?",
+      "expected": "Aurora",
+      "labelMethod": "explicit synthetic source"
+    }
+  ],
+  "verification": [
+    {
+      "id": "verification-1",
+      "split": "heldout",
+      "reference": "2 multiplied by 7 equals 14.",
+      "answer": "2 * 7 = 14.",
+      "expectedVerdict": "supported",
+      "label": 1,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-2",
+      "split": "development",
+      "reference": "3 multiplied by 8 equals 24.",
+      "answer": "3 * 8 = 25.",
+      "expectedVerdict": "contradicted",
+      "label": 0,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-3",
+      "split": "development",
+      "reference": "4 multiplied by 9 equals 36.",
+      "answer": "4 * 9 = 36.",
+      "expectedVerdict": "supported",
+      "label": 1,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-4",
+      "split": "development",
+      "reference": "5 multiplied by 10 equals 50.",
+      "answer": "5 * 10 = 51.",
+      "expectedVerdict": "contradicted",
+      "label": 0,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-5",
+      "split": "development",
+      "reference": "6 multiplied by 11 equals 66.",
+      "answer": "6 * 11 = 66.",
+      "expectedVerdict": "supported",
+      "label": 1,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-6",
+      "split": "heldout",
+      "reference": "7 multiplied by 12 equals 84.",
+      "answer": "7 * 12 = 85.",
+      "expectedVerdict": "contradicted",
+      "label": 0,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-7",
+      "split": "development",
+      "reference": "8 multiplied by 13 equals 104.",
+      "answer": "8 * 13 = 104.",
+      "expectedVerdict": "supported",
+      "label": 1,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-8",
+      "split": "development",
+      "reference": "9 multiplied by 14 equals 126.",
+      "answer": "9 * 14 = 127.",
+      "expectedVerdict": "contradicted",
+      "label": 0,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-9",
+      "split": "development",
+      "reference": "10 multiplied by 15 equals 150.",
+      "answer": "10 * 15 = 150.",
+      "expectedVerdict": "supported",
+      "label": 1,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-10",
+      "split": "development",
+      "reference": "11 multiplied by 16 equals 176.",
+      "answer": "11 * 16 = 177.",
+      "expectedVerdict": "contradicted",
+      "label": 0,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-11",
+      "split": "heldout",
+      "reference": "12 multiplied by 17 equals 204.",
+      "answer": "12 * 17 = 204.",
+      "expectedVerdict": "supported",
+      "label": 1,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-12",
+      "split": "development",
+      "reference": "13 multiplied by 18 equals 234.",
+      "answer": "13 * 18 = 235.",
+      "expectedVerdict": "contradicted",
+      "label": 0,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-13",
+      "split": "development",
+      "reference": "14 multiplied by 19 equals 266.",
+      "answer": "14 * 19 = 266.",
+      "expectedVerdict": "supported",
+      "label": 1,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-14",
+      "split": "development",
+      "reference": "15 multiplied by 20 equals 300.",
+      "answer": "15 * 20 = 301.",
+      "expectedVerdict": "contradicted",
+      "label": 0,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-15",
+      "split": "development",
+      "reference": "16 multiplied by 21 equals 336.",
+      "answer": "16 * 21 = 336.",
+      "expectedVerdict": "supported",
+      "label": 1,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-16",
+      "split": "heldout",
+      "reference": "17 multiplied by 22 equals 374.",
+      "answer": "17 * 22 = 375.",
+      "expectedVerdict": "contradicted",
+      "label": 0,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-17",
+      "split": "development",
+      "reference": "18 multiplied by 23 equals 414.",
+      "answer": "18 * 23 = 414.",
+      "expectedVerdict": "supported",
+      "label": 1,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-18",
+      "split": "development",
+      "reference": "19 multiplied by 24 equals 456.",
+      "answer": "19 * 24 = 457.",
+      "expectedVerdict": "contradicted",
+      "label": 0,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-19",
+      "split": "development",
+      "reference": "20 multiplied by 25 equals 500.",
+      "answer": "20 * 25 = 500.",
+      "expectedVerdict": "supported",
+      "label": 1,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    },
+    {
+      "id": "verification-20",
+      "split": "development",
+      "reference": "21 multiplied by 26 equals 546.",
+      "answer": "21 * 26 = 547.",
+      "expectedVerdict": "contradicted",
+      "label": 0,
+      "labelMethod": "deterministic arithmetic with explicit synthetic evidence"
+    }
+  ]
+}

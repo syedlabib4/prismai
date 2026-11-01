@@ -1,0 +1,4 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {fit,predict,metrics}=require('./calibration.cjs');
+test('calibration merges nonmonotonic blocks and produces bounded monotonic probabilities',()=>{const model=fit([{score:.1,label:0},{score:.3,label:1},{score:.6,label:0},{score:.9,label:1}]);assert.equal(predict(model,.3),.5);const predictions=Array.from({length:101},(_,i)=>predict(model,i/100));assert.ok(predictions.every((p,i)=>p>=0&&p<=1&&(!i||p>=predictions[i-1])));});
+test('calibration handles duplicate scores and metrics reflect perfect predictions',()=>{const model=fit([{score:.5,label:0},{score:.5,label:1}]);assert.equal(predict(model,.5),.5);const result=metrics([{score:0,label:0},{score:1,label:1}]);assert.equal(result.brier,0);assert.equal(result.ece,0);assert.throws(()=>fit([{score:2,label:1},{score:.2,label:0}]));});

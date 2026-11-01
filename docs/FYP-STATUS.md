@@ -1,6 +1,6 @@
 # Proposal implementation status
 
-Updated 2026-10-31. This matrix distinguishes implemented software from completed FYP research and infrastructure validation.
+Updated 2026-11-01 after rereading the proposal and reviewing the current code. This matrix distinguishes implemented software from completed FYP research and infrastructure validation. Linux deployment remains deferred at the user's request.
 
 | Proposal requirement | Implementation | Remaining validation or work |
 |---|---|---|
@@ -20,6 +20,15 @@ Updated 2026-10-31. This matrix distinguishes implemented software from complete
 | Deliverables | Source, hosted app, CI, API/architecture/evaluation documentation and actual test records | Final academic report, validated results, slides, demo video and supervisor review |
 
 ## Demonstration checklist
+
+## Additional evidence and tooling
+
+- `evaluation/dataset-v1.json`: 43 synthetic answer fixtures and 20 verification fixtures, with fixed development/held-out splits. These are reproducible development data, not a representative research corpus.
+- `scripts/run-evaluation.cjs`: bounded real-provider single/fixed/adaptive evaluation on held-out arithmetic fixtures. Actual results are written to `output/evaluation-report.json`; unknown cost remains unknown.
+- `backend/calibration.cjs` and `scripts/calibrate.cjs`: isotonic calibration with held-out Brier score and expected calibration error. Requires independently labelled predictions; not automatically applied to production evidence coverage.
+- `output/security-checks.json`: actual hosted checks for unauthenticated access, forged cookies, origin validation, cookie attributes and invalid executable inputs. This is not a full penetration test.
+
+The original proposal's stack migration, wider evidence verification, representative empirical evaluation, real voice/headset tests, full privacy/security review, and academic submission deliverables remain open. None are marked complete merely because a UI or script exists.
 
 1. Create an account, upload an approved source, and log in from another browser to demonstrate account-scoped persistence.
 2. In Knowledge base, approve embeddings, upload a small text document, ask a grounded question, and expand citations. Upload a text-based PDF separately to demonstrate page extraction.
