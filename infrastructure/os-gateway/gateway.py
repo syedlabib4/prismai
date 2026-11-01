@@ -26,7 +26,7 @@ TOKEN = os.environ.get("OS_GATEWAY_TOKEN", "")
 ORIGIN = os.environ.get("PUBLIC_ORIGIN", "").rstrip("/")
 if len(TOKEN) < 32 or TOKEN.startswith("replace-") or not ORIGIN.startswith("https://"):
     raise RuntimeError("Configure a strong OS_GATEWAY_TOKEN and HTTPS PUBLIC_ORIGIN")
-IMAGES = {"ubuntu": "lscr.io/linuxserver/webtop:ubuntu-xfce", "alpine": "lscr.io/linuxserver/webtop:alpine-xfce"}
+IMAGES = {"ubuntu": "lscr.io/linuxserver/webtop:ubuntu-xfce", "alpine": "lscr.io/linuxserver/webtop:latest"}
 LIMIT = min(10, max(1, int(os.environ.get("MAX_SESSIONS", "2"))))
 client = docker.from_env()
 os.makedirs("/state", exist_ok=True)
