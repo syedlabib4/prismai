@@ -1,10 +1,14 @@
 {
   "name": "prismai-studio",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
-    "start": "node --env-file-if-exists=.env server.cjs",
-    "test": "node --test backend/*.test.cjs"
+    "start": "node scripts/dev-stack.cjs",
+    "test": "node --test backend/*.test.cjs",
+    "dev:legacy": "node --env-file-if-exists=.env server.cjs",
+    "dev": "node scripts/dev-stack.cjs",
+    "build": "npm run build --workspace @prismai/web",
+    "test:api": "node scripts/test-api.cjs"
   },
   "engines": {
     "node": "24.x"
@@ -20,5 +24,12 @@
     "mongodb": "^6.20.0",
     "pdf-parse": "^2.4.5",
     "three": "^0.187.0"
+  },
+  "workspaces": [
+    "apps/web"
+  ],
+  "devDependencies": {
+    "playwright-core": "^1.64.1",
+    "prettier": "^3.9.10"
   }
 }

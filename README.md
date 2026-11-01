@@ -2,7 +2,7 @@
 
 Live app: https://prismai-studio.vercel.app
 
-PrismAI is a deployed multi-model workspace implementing the main interactive modules from the FYP proposal. The main application uses a JavaScript frontend and Node.js API on Vercel, with MongoDB Atlas persistence. The proposal's React/Next.js and FastAPI main-stack migration has not been performed.
+PrismAI implements the main interactive FYP modules using **React 19 + Next.js 16** for the frontend and **Python FastAPI** for the main API, with MongoDB Atlas persistence. Vercel Services (beta) composes both runtimes under the existing address. See [stack migration and setup](docs/STACK-MIGRATION.md) for current run commands, compatibility and verification.
 
 ## Implemented
 
@@ -10,21 +10,20 @@ PrismAI is a deployed multi-model workspace implementing the main interactive mo
 - 15+ live-catalog model choices across five providers, side-by-side batched comparison, measured routing, latency/token statistics, and known price estimates. Availability and quotas vary; Mistral previously returned 429.
 - Claim extraction and source-supported review, exact-quote checks, deterministic arithmetic verification, and disagreement review. Evidence coverage is explicitly not calibrated truth confidence.
 - Text/Markdown/PDF extraction, approved semantic embeddings, hybrid retrieval, and document Q&A with traceable excerpts and citation numbers. No OCR.
-- Browser-local CSV analysis, bar/line/pie charts, descriptive statistics, AI commentary on aggregates, chart PNG, CSV and HTML report exports, and browser PDF printing.
+- Browser-local CSV/TSV/JSON/Excel analysis, column typing, grouping, filters, paged charts, descriptive statistics, AI commentary on aggregates, PNG/CSV/HTML exports and browser PDF printing.
 - English/Urdu/Roman Urdu typed commands and browser speech commands for charts and objects. Speech recognition depends on the browser and needs real microphone/language QA.
 - Real Three.js geometry, multiple objects, transforms, animations, validated AI scene generation, scene save/load/import/export, and WebXR entry on supported devices. No physical headset testing has been completed.
 - Metadata-only audit history and masking of common personal-data patterns, labelled secrets, API key patterns and Luhn-valid payment numbers.
 - Pilot single/fixed/adaptive evaluation, operational metrics, result export, SUS form and scoring, unit tests and GitHub CI.
-- A separate FastAPI/Docker Linux desktop gateway implementation under `infrastructure/os-gateway`. It is not hosted or runtime-validated yet.
+- One-click isolated Ubuntu sessions through the authenticated laptop-hosted FastAPI/Docker gateway. Desktop rendering and explicit session cleanup have been tested. Permanent VPS hosting remains deferred.
 
 ## Run locally
 
-Use Node 24. Run `npm ci --ignore-scripts`, copy `.env.example` to `.env`, configure server-only variables, run `node build.cjs`, then `npm start`. Open http://localhost:4173. Never copy credentials into browser assets or GitHub. MongoDB's hosted connection was restored after the Atlas access-list update; `GET /api/health` reports current readiness.
+Use Node 24 and Python 3.12. Run `npm ci --ignore-scripts`, create `.venv`, install `apps/api/requirements.txt`, and configure server-only values in the ignored root `.env`. Run `npm run dev` and open http://127.0.0.1:4183. The helper starts Next.js and FastAPI together. Never copy credentials into browser assets or GitHub. See [setup commands](docs/STACK-MIGRATION.md). `GET /api/health` reports readiness and the backend runtime.
 
 ## Limits and unfinished requirements
 
-- Main-stack migration to React/Next.js + FastAPI, or supervisor-approved methodology revision.
-- Dedicated Linux container host, domain and gateway configuration before real desktop sessions can launch. Local Docker's Linux engine was not running during implementation.
+- Permanent Linux hosting and broader isolation/load validation; the temporary laptop demo is functional.
 - A representative independently labelled dataset, held-out comparison study, verification precision/recall, confidence calibration, privacy-leakage tests, performance studies, participant usability evaluation, physical headset tests, final academic report and presentation.
 - Email verification, password recovery, application-level document encryption, broader contextual PII/NER, and external security review.
 
@@ -36,7 +35,7 @@ The prototype does not train foundational models. A catalog-listed model is not 
 - `docs/EVALUATION.md`: reproducible evaluation plan and known measurement limitations.
 - `docs/FYP-STATUS.md`: requirement-by-requirement implementation status and demo checklist.
 - `output/proposal-checks.json`: observed temporary-account integration results, not fabricated research data.
-- `npm test`: unit tests; `node build.cjs`: public asset build with local Three.js assets and licensing.
-- `node --env-file=.env backend/check-proposal.cjs`: current live integration test using the available local bundled browser runtime. Creates and deletes its own account data and makes bounded AI calls. Set `PRISM_TEST_URL` for a different deployment.
+- `npm test`: retained pure-helper regressions; `npm run test:api`: Python compatibility/security tests; `npm run build`: Next.js production build.
+- `node --env-file=.env scripts/check-migration.cjs`: current browser/API integration checks with temporary account cleanup. Set `PRISM_TEST_URL` for a deployment and `LIVE_AI=1` for bounded real-provider checks. Results are written to `output/stack-migration-checks.json`.
 
-The original `backend/check-live.cjs` targets the earlier UI. `.github/workflows/ci.yml` runs the current unit suite and build without live credentials.
+The older `backend/check-live.cjs` and `backend/check-proposal.cjs` target earlier UI selectors. GitHub CI runs the Node and Python tests and Next.js build without live credentials.

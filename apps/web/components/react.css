@@ -1,0 +1,100 @@
+.account-dialog {
+  position: fixed;
+  inset: 0;
+  background: #070a1680;
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  z-index: 20;
+  padding: 20px;
+}
+.account-dialog > .panel {
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow: auto;
+  position: relative;
+}
+.account-dialog h2 {
+  font-size: 24px;
+  margin: 0 0 14px;
+}
+.result-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.source-options {
+  display: grid;
+  gap: 9px;
+  margin: 14px 0;
+}
+.source-options label {
+  font-size: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.source-options input {
+  flex-shrink: 0;
+}
+.react-scene {
+  margin-top: 20px;
+}
+.scene-objects {
+  margin-top: 0;
+}
+.source-list {
+  margin: 20px 0;
+}
+.source-list > article {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+}
+.error-text {
+  color: #d57972;
+  font-size: 13px;
+}
+.theme-label {
+  white-space: nowrap;
+}
+.compose-label {
+  display: block;
+}
+.compose-label > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+.research-grid {
+  display: grid;
+  gap: 20px;
+}
+.message-label {
+  display: flex;
+  justify-content: space-between;
+}
+.message-label button {
+  font-size: 10px;
+  min-height: 26px;
+  padding: 2px 8px;
+}
+.source-hit {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.react-note {
+  margin: 16px 0;
+}
+.theme-label {
+  display: inline;
+}
+@media (max-width: 1250px) {
+  .theme-label {
+    display: none;
+  }
+}

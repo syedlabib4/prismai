@@ -1,6 +1,6 @@
 # Proposal implementation status
 
-Updated 2026-11-01 after rereading the proposal and reviewing the current code. This matrix distinguishes implemented software from completed FYP research and infrastructure validation. Linux deployment remains deferred at the user's request.
+Updated 2026-11-01 after rereading the proposal and reviewing the current code. This matrix distinguishes implemented software from completed FYP research and infrastructure validation. The main stack has been migrated to React/Next.js and Python FastAPI. Ubuntu launches have been validated through the temporary laptop gateway; permanent VPS hosting remains deferred.
 
 | Proposal requirement | Implementation | Remaining validation or work |
 |---|---|---|
@@ -10,13 +10,13 @@ Updated 2026-11-01 after rereading the proposal and reviewing the current code. 
 | Verification | AI claim extraction, supplied-source review with exact quotes, deterministic arithmetic, conflict analysis | Independent evidence acquisition, labelled precision/recall and calibrated confidence |
 | Privacy | Common PII/secret masking, scoped queries, scrypt passwords, private sessions, audit metadata | Contextual NER, leakage study, application encryption, recovery/email verification, external security review |
 | Knowledge base | PDF/text/Markdown, approved embeddings, cosine + keyword retrieval, cited Q&A | OCR, large-document scaling, source-entailment evaluation |
-| Analytics | CSV, descriptive statistics, three chart types, AI aggregate commentary, image/data/report export | Wider datasets, additional statistical workflows, user testing |
+| Analytics | CSV/TSV/JSON/Excel, typed columns, grouping, filters, paged charts, AI aggregate commentary and image/data/report export | Wider datasets, additional statistical workflows, user testing |
 | Voice | Browser dictation and deterministic English/Urdu/Roman Urdu command grammar | Real microphone tests across accents, Urdu/Roman Urdu test corpus |
 | 3D | Three.js WebGL scenes, transforms, animation, AI schema generation, persistence | Wider scene types and usability testing |
 | VR | WebXR session entry and immersive rendering path | Physical headset tests and immersive interaction evaluation |
-| Browser Linux | FastAPI/Docker gateway source, template launcher and integration contract | Dedicated host, HTTPS domain, configuration, actual desktop/isolation tests |
+| Browser Linux | One-click Ubuntu through authenticated laptop gateway/tunnel, desktop stream and explicit cleanup | Permanent host later, additional agreed templates, wider isolation/load tests |
 | Research | Three-strategy pilot runner, export, operational metrics, SUS questionnaire | Fixed representative dataset, held-out study, calibration, valid participant study |
-| Stack | Main API remains Node; UI remains JavaScript; desktop gateway is FastAPI | React/Next.js + FastAPI main-stack migration or approved proposal revision |
+| Stack | React/Next.js frontend and Python FastAPI main API; retained MongoDB/session/password compatibility | Keep architecture and deployment checks current |
 | Deliverables | Source, hosted app, CI, API/architecture/evaluation documentation and actual test records | Final academic report, validated results, slides, demo video and supervisor review |
 
 ## Demonstration checklist
@@ -28,7 +28,7 @@ Updated 2026-11-01 after rereading the proposal and reviewing the current code. 
 - `backend/calibration.cjs` and `scripts/calibrate.cjs`: isotonic calibration with held-out Brier score and expected calibration error. Requires independently labelled predictions; not automatically applied to production evidence coverage.
 - `output/security-checks.json`: actual hosted checks for unauthenticated access, forged cookies, origin validation, cookie attributes and invalid executable inputs. This is not a full penetration test.
 
-The original proposal's stack migration, wider evidence verification, representative empirical evaluation, real voice/headset tests, full privacy/security review, and academic submission deliverables remain open. None are marked complete merely because a UI or script exists.
+The main-stack migration is implemented. Wider evidence verification, representative empirical evaluation, real voice/headset tests, full privacy/security review, and academic submission deliverables remain open. None are marked complete merely because a UI or script exists.
 
 1. Create an account, upload an approved source, and log in from another browser to demonstrate account-scoped persistence.
 2. In Knowledge base, approve embeddings, upload a small text document, ask a grounded question, and expand citations. Upload a text-based PDF separately to demonstrate page extraction.
@@ -37,4 +37,4 @@ The original proposal's stack migration, wider evidence verification, representa
 5. Upload a CSV, switch charts, type `line chart banao`, request aggregate commentary, export a chart/report, and transfer the data to 3D bars.
 6. In the 3D studio, add geometry, generate a scene from text, issue `cube ka rang laal karo`, save/load the scene, and use Enter VR on a compatible headset when available.
 7. In Research & evaluation, run a labelled case or the five-case smoke pilot. Export observed results. Explain why the small pilot is not a research conclusion.
-8. Inspect audit events and the honest unconfigured Linux-host state. Only claim real desktops after the gateway is hosted and tested.
+8. Launch Ubuntu while the laptop gateway/tunnel is online, verify a terminal task and End session. Permanent hosting and broader isolation/load studies remain future work.

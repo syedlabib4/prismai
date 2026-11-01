@@ -6,3 +6,12 @@ node_modules/
 public/
 .vercel/
 dist/vendor/
+.venv/
+.runtime-python/
+.next/
+__pycache__/
+.pytest_cache/
+*.pyc
+apps/web/lib/chart.js
+apps/web/lib/scene-engine.js
+apps/web/app/globals.css

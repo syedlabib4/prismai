@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  Browser[Browser workspace] --> API[Vercel Node API]
+  Browser[React / Next.js workspace] --> API[Python FastAPI service]
   API --> Auth[Guest or account sessions]
   Auth --> DB[(MongoDB Atlas)]
   API --> Router[Weighted model router]
@@ -16,7 +16,7 @@ flowchart LR
   Browser --> WebGL[Three.js and WebXR]
 ```
 
-The deployed UI is plain JavaScript and the main API is Node.js. The proposal's React/Next.js frontend and Python FastAPI main backend have **not** been migrated. The optional desktop service uses FastAPI. A stack migration requires separate implementation or supervisor-approved methodology revision; a wrapper is not a completed migration.
+The main UI is implemented as React components in Next.js App Router (`apps/web`). The main API is Python FastAPI (`apps/api`). Vercel Services (beta) routes `/api/*` to Python and other requests to Next.js. Shared pure chart/data helpers and the Three.js engine are reused; legacy DOM rendering and Node API handlers are not used by the migrated app. Existing MongoDB records, cookies and scrypt hashes remain compatible. See `STACK-MIGRATION.md` for setup and verification.
 
 ## Identity and records
 

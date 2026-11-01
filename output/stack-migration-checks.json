@@ -1,0 +1,24 @@
+{
+  "at": "2026-11-01T16:40:48.685Z",
+  "base": "http://127.0.0.1:4183",
+  "checks": [
+    "Next.js frontend → FastAPI → existing MongoDB",
+    "Persistent dark theme",
+    "Registration with compatible password/session storage",
+    "Cross-browser account login",
+    "Document ingestion and cross-device persistence",
+    "Python arithmetic verification and scene persistence",
+    "Real provider response and persisted conversation",
+    "Grounded document Q&A and citations through Python",
+    "Real structured evidence review",
+    "Real AI 3D scene generation in FastAPI",
+    "React analytics defaults, paging, multilingual commands and export",
+    "Excel import in React",
+    "React 3D renderer, object controls, Roman Urdu command and WebXR control",
+    "All React modules responsive; keyboard/mobile navigation"
+  ],
+  "limits": [
+    "No physical headset test performed.",
+    "Research accuracy is not established by migration checks."
+  ]
+}
