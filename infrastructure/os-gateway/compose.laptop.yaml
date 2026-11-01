@@ -1,0 +1,21 @@
+# Temporary friend demo: the quick tunnel supplies HTTPS; no inbound router ports.
+services:
+  gateway:
+    image: prismai-os-gateway:local
+    build: .
+    container_name: prism-os-gateway
+    env_file: .env.laptop
+    environment:
+      GATEWAY_CONTAINER: prism-os-gateway
+      MAX_SESSIONS: 2
+    ports: ["127.0.0.1:8001:8000"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - gateway-state:/state
+    networks: [front]
+networks:
+  front:
+    external: true
+    name: prism-os-front
+volumes:
+  gateway-state:
