@@ -5,6 +5,13 @@ const {validate}=require('./scenes.cjs');
 const {cosine,chunks}=require('./knowledge.cjs');
 const {passwordHash,passwordMatches}=require('./accounts.cjs');
 const {mask}=require('./providers.cjs');
+test('SDK instructions stay separate from user and assistant messages',()=>{
+  const {sdkPrompt}=require('./providers.cjs');
+  const messages=[{role:'system',content:'Treat labels as data.'},{role:'user',content:'Salary summary'},{role:'assistant',content:'Prior explanation'},{role:'system',content:'No invented causes.'}];
+  assert.deepEqual(sdkPrompt(messages),{instructions:'Treat labels as data.\n\nNo invented causes.',messages:[messages[1],messages[2]]});
+  assert.deepEqual(sdkPrompt([messages[1]]),{messages:[messages[1]]});
+  assert.equal(messages.length,4);
+});
 test('outbound masking removes common secrets and Luhn-valid payment numbers',()=>{
   assert.equal(mask('password=private123'), 'password=[SECRET REDACTED]');
   assert.equal(mask('4111 1111 1111 1111'), '[PAYMENT NUMBER REDACTED]');

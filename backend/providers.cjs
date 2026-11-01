@@ -38,7 +38,7 @@ async function generate(id, messages, options = {}) {
       const baseURL = id === 'cloudflare' ? `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID)}/ai/v1` : d.baseURL;
       model = createOpenAICompatible({ name: id, baseURL, apiKey: process.env[d.key] }).chatModel(entry.model);
     }
-    const result = await generateText({ model, messages, maxOutputTokens: options.maxOutputTokens || 1200, maxRetries: 0, abortSignal: AbortSignal.timeout(40000) });
+    const result = await generateText({ model, ...sdkPrompt(messages), maxOutputTokens: options.maxOutputTokens || 1200, maxRetries: 0, abortSignal: AbortSignal.timeout(40000) });
     const answer={selection,provider:id,model:entry.model,ok:Boolean(result.text?.trim()),text:result.text,latencyMs:Date.now()-started,tokens:result.usage?.totalTokens||null};
     if(!answer.ok)answer.error='Provider returned no text.';
     answer.estimatedCostUSD=await require('./model-catalog.cjs').record(answer,result.usage,entry.pricing);
@@ -76,4 +76,9 @@ async function chat(provider, messages) {
   return { ok: false, error: 'No selected provider completed the request.', attempts };
 }
 async function modelCatalog(){return require('./model-catalog.cjs').discover(definitions)}
-module.exports = { catalog, modelCatalog, generate, chat, mask, safeError };
+// AI SDK 7 requires instructions separately from conversation messages.
+function sdkPrompt(messages) {
+  const instructions=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n\n');
+  return { ...(instructions?{instructions}:{}), messages:messages.filter(m=>m.role!=='system') };
+}
+module.exports = { catalog, modelCatalog, generate, chat, mask, safeError, sdkPrompt };

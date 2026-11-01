@@ -153,7 +153,8 @@ async function connectBackend() {
     notice.appendChild(retry);
     document.querySelector('header').after(notice);
   }
-  render();
+  // Analytics is local and may already contain an uploaded file or in-flight insight.
+  if(location.hash!=='#analytics')render();
 }
 document.querySelector('footer span:last-child').textContent = 'PrismAI · Connected AI workspace';
 // Bind the live handlers immediately; do not leave sample handlers active while
