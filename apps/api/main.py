@@ -23,6 +23,7 @@ from core import audit, calculate, cookie, current, database, digest, fail, issu
 import knowledge
 import providers
 import review
+import images
 
 @asynccontextmanager
 async def lifespan(app):
@@ -156,7 +157,7 @@ async def authenticate(action: str, request: Request, response: Response):
             fail(409, 'An account with this email already exists.')
         if row and not row.get('userId'):
             previous = row.get('owner', row['_id'])
-            for collection in ['conversations', 'documents', 'chunks', 'audit', 'scenes', 'experiments']:
+            for collection in ['conversations', 'images', 'documents', 'chunks', 'audit', 'scenes', 'experiments']:
                 await db[collection].update_many({'owner': previous}, {'$set': {'owner': 'account:' + user['_id']}})
     else:
         user = await db.users.find_one({'email': email})
@@ -177,7 +178,19 @@ async def conversations(context=Depends(workspace)):
 async def clear_conversations(context=Depends(workspace)):
     db, owner = context
     await db.conversations.delete_many({'owner': owner})
+    await db.images.delete_many({'owner': owner})
     return {'ok': True}
+
+@app.get('/api/images/{image_id}')
+async def image_file(image_id: str, download: bool = False, context=Depends(workspace)):
+    db, owner = context
+    image = await db.images.find_one({'_id': image_id, 'owner': owner})
+    if not image:
+        fail(404, 'Image not found.')
+    extension = 'jpg' if image['mime'] == 'image/jpeg' else 'png'
+    return Response(content=bytes(image['data']), media_type=image['mime'], headers={
+        'Content-Disposition': f'{"attachment" if download else "inline"}; filename="prismai-{image_id}.{extension}"',
+        'Cache-Control': 'private, no-store'})
 
 @app.post('/api/chat')
 async def chat(request: Request, context=Depends(workspace)):
@@ -198,7 +211,16 @@ async def chat(request: Request, context=Depends(workspace)):
     if provider != 'adaptive' and not any(p['id'] == provider for p in await providers.model_catalog()):
         fail(400, 'Unknown provider.')
     await limit(db, owner)
-    answer = await providers.chat(provider, messages)
+    wants_image = data.get('mode') == 'image' or data.get('mode', 'auto') == 'auto' and images.image_intent(messages[-1]['content'])
+    if wants_image:
+        await limit(db, owner, units=5)
+        image_data, mime = await images.generate(messages[-1]['content'])
+        image_id = str(uuid.uuid4())
+        await db.images.insert_one({'_id': image_id, 'owner': owner, 'data': image_data, 'mime': mime, 'createdAt': now()})
+        answer = {'ok': True, 'text': 'Here is your generated image.', 'provider': 'cloudflare', 'model': images.MODEL,
+                  'imageId': image_id, 'imageUrl': '/api/images/' + image_id, 'imageAlt': messages[-1]['content']}
+    else:
+        answer = await providers.chat(provider, messages)
     if not answer['ok']:
         return json_response(answer, 502)
     conversation_id = data.get('conversationId', '')
@@ -206,6 +228,12 @@ async def chat(request: Request, context=Depends(workspace)):
         conversation_id = str(uuid.uuid4())
     existing = await db.conversations.find_one({'id': conversation_id, 'owner': owner}, {'_id': 1})
     record = {'_id': existing['_id'] if existing else owner + ':' + conversation_id, 'id': conversation_id, 'owner': owner, 'title': next((m['content'][:70] for m in messages if m['role'] == 'user'), 'Conversation'), 'messages': [{'role': m['role'], 'text': m['content']} for m in messages] + [{'role': 'assistant', 'text': answer['text'], 'provider': answer['provider'], 'model': answer.get('model')}], 'updatedAt': now()}
+    for incoming, saved in zip(raw, record['messages']):
+        image_id = incoming.get('imageId')
+        if saved['role'] == 'assistant' and isinstance(image_id, str) and await db.images.find_one({'_id': image_id, 'owner': owner}, {'_id': 1}):
+            saved.update({'imageId': image_id, 'imageUrl': '/api/images/' + image_id, 'imageAlt': 'Previously generated image'})
+    if answer.get('imageId'):
+        record['messages'][-1].update({k: answer[k] for k in ['imageId', 'imageUrl', 'imageAlt']})
     try:
         await db.conversations.replace_one({'_id': record['_id'], 'owner': owner}, record, upsert=True)
         await audit(db, owner, 'chat_completed', {'provider': answer['provider'], 'model': answer.get('model'), 'tokens': answer.get('tokens'), 'masking': data.get('masking') is not False})

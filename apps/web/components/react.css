@@ -98,3 +98,39 @@
     display: none;
   }
 }
+.generated-image {
+  margin: 20px 0 0;
+  max-width: 720px;
+}
+.generated-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  background: var(--bg);
+}
+.generated-image figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+  font-size: 13px;
+}
+.generated-image a {
+  display: inline-block;
+  text-decoration: none;
+  padding: 10px 16px;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+}
+.generation-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.composer-bottom {
+  flex-wrap: wrap;
+}

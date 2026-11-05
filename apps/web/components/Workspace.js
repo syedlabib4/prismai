@@ -410,7 +410,8 @@ export default function Workspace() {
 function Home() {
   const ctx = useApp(),
     [prompt, setPrompt] = useState(""),
-    [model, setModel] = useState("adaptive");
+    [model, setModel] = useState("adaptive"),
+    [mode, setMode] = useState("auto");
   async function send() {
     if (ctx.chatBusy || !prompt.trim()) return;
     if (!ctx.ready) {
@@ -423,7 +424,12 @@ function Home() {
     ctx.setChatBusy(true);
     try {
       const answer = await api("chat", {
-        messages: outgoing.map(({ role, text }) => ({ role, text })),
+        messages: outgoing.map(({ role, text, imageId }) => ({
+          role,
+          text,
+          imageId,
+        })),
+        mode,
         provider: model,
         masking: ctx.masking,
         conversationId: ctx.conversationId,
@@ -435,12 +441,17 @@ function Home() {
           text: answer.text,
           provider: answer.provider,
           model: answer.model,
+          imageId: answer.imageId,
+          imageUrl: answer.imageUrl,
+          imageAlt: answer.imageAlt,
         },
       ]);
       ctx.setConversationId(answer.conversationId);
       await ctx.refresh();
       if (answer.warning) ctx.notify(answer.warning);
     } catch (error) {
+      setPrompt(outgoing[outgoing.length - 1].text);
+      ctx.setMessages(outgoing.slice(0, -1));
       ctx.notify(error.message);
     } finally {
       ctx.setChatBusy(false);
@@ -506,9 +517,29 @@ function Home() {
                   PrismAI <CopyButton text={m.text} />
                 </div>
                 <Rich text={m.text} />
+                {m.imageId && /^[a-f0-9-]{36}$/.test(m.imageId) && (
+                  <figure className="generated-image">
+                    <img
+                      src={"/api/images/" + m.imageId}
+                      alt={m.imageAlt || "AI-generated image"}
+                      loading="lazy"
+                    />
+                    <figcaption>
+                      <span>AI-generated · FLUX.1 Schnell</span>
+                      <a
+                        className="secondary"
+                        href={"/api/images/" + m.imageId + "?download=true"}
+                        download
+                      >
+                        Download image ↓
+                      </a>
+                    </figcaption>
+                  </figure>
+                )}
                 {m.provider && (
                   <p className="tiny">
-                    {m.provider} · {m.model} · Not independently verified
+                    {m.provider} · {m.model}
+                    {!m.imageId && " · Not independently verified"}
                   </p>
                 )}
               </>
@@ -518,6 +549,13 @@ function Home() {
           </article>
         ))}
       </div>
+      {ctx.chatBusy && (
+        <p className="notice" role="status">
+          {mode === "image"
+            ? "Creating your image… This may take a minute."
+            : "Working on your request…"}
+        </p>
+      )}
       <form
         className="composer"
         onSubmit={(e) => {
@@ -541,7 +579,22 @@ function Home() {
           />
         </label>
         <div className="composer-bottom">
-          <ModelSelect id="model" value={model} onChange={setModel} />
+          <label className="generation-mode">
+            <span>Mode</span>
+            <select
+              aria-label="Generation mode"
+              value={mode}
+              onChange={(e) => setMode(e.target.value)}
+              disabled={ctx.chatBusy}
+            >
+              <option value="auto">Auto · chat & images</option>
+              <option value="image">Create image</option>
+              <option value="text">Text chat</option>
+            </select>
+          </label>
+          {mode !== "image" && (
+            <ModelSelect id="model" value={model} onChange={setModel} />
+          )}
           <button
             className="send"
             id="send"
@@ -553,6 +606,12 @@ function Home() {
           </button>
         </div>
       </form>
+      {mode === "image" && (
+        <p className="tiny">
+          Describe the picture you want. Cloudflare FLUX generates one image per
+          request; provider usage limits apply.
+        </p>
+      )}
       <div className="prompt-foot">
         <span>
           {ctx.masking ? "Sensitive data masking enabled" : "Masking disabled"}
