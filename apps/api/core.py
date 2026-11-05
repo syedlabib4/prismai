@@ -102,6 +102,10 @@ async def audit(db, owner, event, details=None):
     await db.audit.insert_one({'owner': owner, 'event': event, 'details': details or {}, 'at': now(), 'expiresAt': now() + timedelta(days=90)})
 
 def mask(text):
+    text = str(text)
+    # Contextual cues avoid treating every capitalized phrase as a person's name.
+    text = re.sub(r'(?im)(\b(?:my name is|patient name|employee name|full name|name)\s*[:=]?\s+)[A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){0,3}', lambda m: m[1] + '[NAME REDACTED]', text)
+    text = re.sub(r'(?i)(\b(?:mera naam|mera nam)\s+)[a-z]+(?:\s+[a-z]+){0,2}(?=\s+hai\b)', lambda m: m[1] + '[NAME REDACTED]', text)
     text = re.sub(r'[\w.+-]+@[\w.-]+\.[a-z]{2,}', '[EMAIL REDACTED]', str(text), flags=re.I)
     text = re.sub(r'\b\d{5}-\d{7}-\d\b', '[CNIC REDACTED]', text)
     text = re.sub(r'(?:\+92|0)3\d{2}[- ]?\d{7}\b', '[PHONE REDACTED]', text)

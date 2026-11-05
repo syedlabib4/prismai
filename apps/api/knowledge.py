@@ -3,6 +3,8 @@ import io
 import math
 import re
 import uuid
+import zipfile
+from xml.etree import ElementTree
 
 from pypdf import PdfReader
 from core import fail, mask, now
@@ -19,9 +21,30 @@ def cosine(a, b):
 
 async def prepare(data):
     name = data.get('name')
-    if not isinstance(name, str) or len(name) > 200 or not re.search(r'\.(txt|md|pdf)$', name, re.I):
-        fail(400, 'Choose a text, Markdown, or PDF document.')
-    if name.lower().endswith('.pdf'):
+    if not isinstance(name, str) or len(name) > 200 or not re.search(r'\.(txt|md|pdf|docx)$', name, re.I):
+        fail(400, 'Choose a text, Markdown, PDF, or DOCX document.')
+    if name.lower().endswith('.docx'):
+        try:
+            raw = data.get('data', '')
+            if not isinstance(raw, str) or len(raw) > 1500000:
+                raise ValueError()
+            binary = base64.b64decode(raw, validate=True)
+            if len(binary) > 1000000:
+                raise ValueError()
+            with zipfile.ZipFile(io.BytesIO(binary)) as archive:
+                entries = archive.infolist()
+                if len(entries) > 1000 or sum(e.file_size for e in entries) > 10000000:
+                    raise ValueError()
+                xml = archive.read('word/document.xml')
+                if b'<!DOCTYPE' in xml or b'<!ENTITY' in xml:
+                    raise ValueError()
+                root = ElementTree.fromstring(xml)
+                ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
+                text = '\n'.join(''.join(p.itertext()) if not p.findall('.//w:t', ns) else ''.join(t.text or '' for t in p.findall('.//w:t', ns)) for p in root.findall('.//w:p', ns))
+            parts = chunks(text)
+        except (ValueError, KeyError, zipfile.BadZipFile, ElementTree.ParseError, RuntimeError):
+            fail(400, 'Could not read DOCX. Use an unencrypted DOCX under 1 MB (expanded contents under 10 MB).')
+    elif name.lower().endswith('.pdf'):
         raw = data.get('data')
         if not isinstance(raw, str) or len(raw) > 1500000:
             fail(400, 'PDFs must be under 1 MB.')

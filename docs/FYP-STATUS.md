@@ -38,3 +38,14 @@ The main-stack migration is implemented. Wider evidence verification, representa
 6. In the 3D studio, add geometry, generate a scene from text, issue `cube ka rang laal karo`, save/load the scene, and use Enter VR on a compatible headset when available.
 7. In Research & evaluation, run a labelled case or the five-case smoke pilot. Export observed results. Explain why the small pilot is not a research conclusion.
 8. Launch Ubuntu while the laptop gateway/tunnel is online, verify a terminal task and End session. Permanent hosting and broader isolation/load studies remain future work.
+
+## November 5 completion pass
+
+- Added bounded DOCX ingestion and source indexing (including table paragraphs), with archive expansion/entity rejection.
+- Added contextual English/Roman Urdu personal-name masking; broader multilingual NER remains a measured limitation.
+- Added reviewed development-accuracy routing input, with duplicate-case exclusion and held-out split rejection. No reviewed dataset is invented; the artifact is deliberately empty until independently labelled.
+- Added final acceptance/research/security/device/SUS protocol and academic report working draft.
+- Regression evidence: 19 Python tests passed; optimized Next.js build passed.
+- Image generation, private history and downloads are deployed using Cloudflare FLUX.
+
+Unfinished requirements remain physical tests, independently labelled representative evaluation, calibrated confidence, broader logical verification, final approved academic artifacts and permanent hosting (deferred). An acceptance checklist is not proof that those studies passed.

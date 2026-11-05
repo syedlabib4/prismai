@@ -7,6 +7,7 @@ import re
 import time
 
 import httpx
+from research_quality import quality_scores
 from core import database, mask, now
 
 DEFINITIONS = {
@@ -133,6 +134,7 @@ async def chat(provider, messages):
     task = ['mistral', 'groq', 'google', 'openrouter', 'cloudflare'] if re.search(r'code|debug|function|algorithm', messages[-1]['content'], re.I) else ['groq', 'google', 'mistral', 'openrouter', 'cloudflare']
     order = task + [m['id'] for m in models if m['id'] not in task]
     observed = {}
+    quality = quality_scores()
     try:
         db = await database()
         rows = await db.model_metrics.find({'_id': {'$in': order}}).to_list(length=30)
@@ -147,7 +149,9 @@ async def chat(provider, messages):
         pricing = next((m['pricing'] for m in models if m['id'] == name), None)
         estimated = math_cost(messages[-1]['content'], pricing) if pricing else None
         cost = 1 / (1 + estimated / .001) if estimated is not None else .4
-        return .45 * reliability + .25 * latency + .2 * cost + .1 * (len(order) - i) / len(order)
+        base = .45 * reliability + .25 * latency + .2 * cost + .1 * (len(order) - i) / len(order)
+        measured = quality.get(name)
+        return .65 * base + .35 * measured['accuracy'] if measured else .65 * base + .35 * .5
     attempts = []
     for _, name in sorted(enumerate(order), key=rank, reverse=True):
         if not any(m['id'] == name and m['configured'] for m in models):
@@ -155,7 +159,7 @@ async def chat(provider, messages):
         answer = await generate(name, messages)
         attempts.append({'provider': name, 'ok': answer['ok'], 'error': answer.get('error')})
         if answer['ok']:
-            return {**answer, 'routing': 'Weighted task prior, observed completion success, latency, and known price estimates; bounded fallback. Accuracy is evaluated separately.', 'attempts': attempts}
+            return {**answer, 'routing': 'Weighted task prior, completion reliability, latency, estimated cost, and reviewed development accuracy when available. Unlabelled models use a neutral accuracy prior.', 'qualitySamples': quality.get(name, {}).get('samples', 0), 'attempts': attempts}
         if len(attempts) >= 2:
             break
     return {'ok': False, 'error': 'No selected provider completed the request.', 'attempts': attempts}

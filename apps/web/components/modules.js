@@ -256,8 +256,8 @@ export function Knowledge() {
       for (const file of files) {
         setUploadState("Extracting and indexing " + file.name + "…");
         const payload = { name: file.name, allowEmbeddings: embedConsent };
-        if (/\.pdf$/i.test(file.name)) {
-          if (file.size > 1e6) throw Error("PDF must be under 1 MB.");
+        if (/\.(pdf|docx)$/i.test(file.name)) {
+          if (file.size > 1e6) throw Error("PDF/DOCX must be under 1 MB.");
           const bytes = new Uint8Array(await file.arrayBuffer());
           let binary = "";
           for (let i = 0; i < bytes.length; i += 8192)
@@ -284,14 +284,15 @@ export function Knowledge() {
   return (
     <>
       <Heading title="Ask your approved documents.">
-        PDF, text, and Markdown ingestion with source excerpts and optional
-        semantic indexing.
+        PDF, DOCX, text, and Markdown ingestion with source excerpts and
+        optional semantic indexing.
       </Heading>
       <section className="panel">
         <h3>Add approved sources</h3>
         <p className="muted">
-          Text/Markdown: 2 MB. Text-based PDFs: 1 MB, first 25 pages. Scanned
-          PDFs need OCR. Up to 64 chunks are indexed per document.
+          Text/Markdown: 2 MB. DOCX: 1 MB. Text-based PDFs: 1 MB, first 25
+          pages. Scanned PDFs need OCR. Up to 64 chunks are indexed per
+          document.
         </p>
         <label className="field">
           <input
@@ -306,7 +307,7 @@ export function Knowledge() {
           id="docs"
           aria-label="Upload approved documents"
           type="file"
-          accept=".txt,.md,.pdf"
+          accept=".txt,.md,.pdf,.docx"
           multiple
           disabled={uploadTask.busy || !ctx.ready}
           onChange={(e) => {
