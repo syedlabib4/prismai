@@ -40,6 +40,7 @@ import {
 } from "./shared";
 import { Comparison, Knowledge, Verification, Environments } from "./modules";
 import SlideBuilder from "./SlideBuilder";
+import BrandMark from "./BrandMark";
 import Analytics from "./analytics";
 import mask from "../../../dist/privacy.js";
 import {
@@ -323,16 +324,10 @@ export default function Workspace() {
       <aside ref={asideRef}>
         <a className="brand" href="/" aria-label="PrismAI home">
           <span className="logo">
-            <img src="/favicon.svg" width="33" height="33" alt="" />
+            <BrandMark />
           </span>
-          Prism<span>AI</span>
+          <span className="prism-wordmark">PrismAI</span>
         </a>
-        <div className="space">
-          <span className="workspace-icon">P</span>
-          <span>
-            Personal workspace<small>Personal account</small>
-          </span>
-        </div>
         <button className="new" id="new" disabled={chatBusy} onClick={newChat}>
           <Plus size={16} /> New conversation
         </button>
@@ -528,7 +523,7 @@ export default function Workspace() {
           id="main"
           ref={mainRef}
           tabIndex={-1}
-          data-page={route === "images" ? "workspace" : route}
+          data-page={route}
           data-conversation={messages.length > 0}
         >
           <div className="page-content" key={route}>

@@ -6,6 +6,7 @@ const root = path.resolve(
 );
 export default {
   poweredByHeader: false,
+  devIndicators: false,
   turbopack: { root },
   outputFileTracingRoot: root,
   async rewrites() {

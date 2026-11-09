@@ -12,6 +12,7 @@ import {
   Film,
 } from "lucide-react";
 import { api, useApp, useTask, Heading, Notice, download } from "./shared";
+import Illustration from "./Illustration";
 
 export function CreativeStudio({initialTab = "image"} = {}) {
   const ctx = useApp(), task = useTask();
@@ -55,7 +56,7 @@ export function CreativeStudio({initialTab = "image"} = {}) {
         <Notice>{task.error}</Notice><p className="tiny">Each image uses a separate generation request.</p>
       </form>
       <section className="creative-gallery" aria-label="Generated images" aria-live="polite">
-        {!results.length && <div className="creative-empty"><ImageIcon size={44}/><h2>Make something worth a second look.</h2><p>Describe your subject, lighting and style. Your images will appear here.</p><span>FLUX.1 Schnell · Image generation</span></div>}
+        {!results.length && <div className="creative-empty"><Illustration name="creative"/><h2>Make something worth a second look.</h2><p>Describe your subject, lighting and style. Your images will appear here.</p><span>FLUX.1 Schnell · Image generation</span></div>}
         {results.map((result,index)=><article className="panel creative-result" key={result.id+index}><img src={result.preview} alt={result.prompt}/><div className="creative-result-info"><span>{result.ratio} · FLUX.1 Schnell</span><p>{result.prompt}</p><div className="result-actions"><a className="secondary" href={result.preview} download="prismai-image.png"><Download size={15}/> Download</a><button disabled={videoBusy} onClick={()=>{setVideoSource(result.preview);setTab("video");}}><Film size={15}/> Animate image</button></div></div></article>)}
       </section>
     </div>
@@ -166,7 +167,7 @@ export function WebsiteBuilder() {
             />
           ) : (
             <div className="studio-empty">
-              <Globe size={38} />
+              <Illustration name="creative" compact />
               <h3>Start with a clear brief.</h3>
               <p>
                 Tell PrismAI who the page is for, what it should include, and
@@ -378,11 +379,11 @@ export function VideoStudio({initialSource = "", onBusyChange} = {}) {
             <img src={source} alt="Selected starting frame" />
           ) : (
             <div className="studio-empty">
-              <Film size={38} />
+              <Illustration name="creative" compact />
               <h3>Give your image some movement.</h3>
               <p>
                 Upload a landscape, product photo, or an image you created in
-                Image Studio.
+                Creative Studio.
               </p>
             </div>
           )}
@@ -405,7 +406,7 @@ export function Projects() {
   return (
     <div className="studio-page">
       <Heading title="Projects">
-        Keep related documents, images, and websites together.
+        A place for every idea. Keep your files, presentations, and designs together.
       </Heading>
       <form
         className="project-create"
@@ -447,7 +448,7 @@ export function Projects() {
               ctx.navigate("library");
             }}
           >
-            <Folder size={27} />
+            <span className="feature-icon feature-icon-project"><Folder size={24} strokeWidth={1.6} /></span>
             <h3>{project.name}</h3>
             <p>{project.items?.length || 0} saved items</p>
             <span>
@@ -457,10 +458,11 @@ export function Projects() {
         ))}
       </div>
       {ctx.ready && !task.busy && !projects.length && (
-        <div className="studio-empty">
-          <Folder size={38} />
+        <div className="studio-empty premium-empty">
+          <Illustration name="projects" />
           <h3>Your next project starts here.</h3>
           <p>Create a project, then add items from your Library.</p>
+          <button className="secondary empty-action" onClick={() => document.getElementById("project-name")?.focus()}><Plus size={15}/> Start a project</button>
         </div>
       )}
     </div>
@@ -597,13 +599,13 @@ export function Library() {
         ))}
       </div>
       {ctx.ready && !task.busy && !visible.length && (
-        <div className="studio-empty">
-          <Files size={38} />
+        <div className="studio-empty premium-empty">
+          <Illustration name="library" />
           <h3>No saved items here yet.</h3>
           <p>
-            Upload a document, generate an image, or build a website to add it
-            to your Library.
+            Keep your documents, images, presentations, and websites in one place.
           </p>
+          <button className="secondary empty-action" onClick={() => ctx.navigate("workspace")}>Start creating <ArrowUpRight size={15}/></button>
         </div>
       )}
       {preview && (

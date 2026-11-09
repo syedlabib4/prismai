@@ -11,6 +11,7 @@ import {
   ArrowDown,
 } from "lucide-react";
 import { api, useApp, useTask, Heading, Notice, ModelSelect } from "./shared";
+import Illustration from "./Illustration";
 
 const palettes = {
   navy: { bg: "101D35", ink: "F3F7FF", accent: "6AA9FF" },
@@ -266,7 +267,7 @@ export default function SlideBuilder() {
             </button>
           </form>
           <div className="slide-start-visual">
-            <Presentation size={48} />
+            <Illustration name="slides" />
             <h2>
               A clear story.
               <br />

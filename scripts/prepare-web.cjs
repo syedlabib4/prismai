@@ -34,6 +34,9 @@ for (const name of ["favicon.svg", "favicon-32.png", "apple-touch-icon.png", "pr
     path.join(root, "dist", name),
     path.join(web, "public", name),
   );
+fs.mkdirSync(path.join(web, "public/illustrations"), {recursive:true});
+for (const name of ["projects", "library", "creative", "slides"])
+  fs.copyFileSync(path.join(root, "dist/illustrations", name + ".webp"), path.join(web, "public/illustrations", name + ".webp"));
 for (const name of ["three.module.js", "three.core.js"])
   fs.copyFileSync(
     path.join(root, "node_modules/three/build", name),

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect } from "react";
+import BrandMark from "./BrandMark";
 import { ArrowUpRight, ArrowRight, Check, ShieldCheck, Files, ChartColumn, Monitor, ArrowLeftRight, Sparkles, Plus } from "lucide-react";
 
 const workflows = [
@@ -13,7 +14,7 @@ function ProductPreview() {
   return (
     <div className="product-preview" aria-label="Illustrative PrismAI model comparison">
       <div className="preview-sidebar">
-        <div className="preview-brand"><img src="/favicon.svg" alt="" /> PrismAI</div>
+        <div className="preview-brand"><BrandMark size={24} /> PrismAI</div>
         <span className="preview-new"><Plus size={14} /> New conversation</span>
         <span className="preview-selected"><ArrowLeftRight size={14} /> Compare models</span>
         <span><Files size={14} /> My documents</span>
@@ -54,7 +55,7 @@ export default function Landing() {
   return (
     <div className="marketing">
       <nav className="marketing-nav" aria-label="Main navigation">
-        <a className="marketing-brand" href="/"><img src="/favicon.svg" alt="" />Prism<span>AI</span></a>
+        <a className="marketing-brand" href="/" aria-label="PrismAI home"><BrandMark /><span className="prism-wordmark">PrismAI</span></a>
         <div className="marketing-links"><a href="#workflows">Workflows</a><a href="#approach">Our approach</a><a href="#questions">FAQs</a></div>
         <a className="marketing-cta" href="/chat/">Open workspace <ArrowUpRight size={16} /></a>
       </nav>
@@ -84,7 +85,7 @@ export default function Landing() {
         ].map(([q,a])=><details key={q}><summary>{q}<Plus size={17}/></summary><p>{a}</p></details>)}</div></section>
         <section className="marketing-finale marketing-reveal"><img src="/prism-cinematic.png" alt="" loading="lazy"/><div><span className="marketing-kicker">MAKE ROOM FOR YOUR NEXT IDEA</span><h2>Where will your<br />questions take you?</h2><a className="marketing-cta" href="/chat/">Open PrismAI <ArrowUpRight size={18}/></a></div></section>
       </main>
-      <footer className="marketing-footer"><a className="marketing-brand" href="/">Prism<span>AI</span></a><span>Your connected AI workspace</span><a href="/chat/#privacy">Privacy controls</a><a href="/chat/#knowledge">Knowledge base</a></footer>
+      <footer className="marketing-footer"><a className="marketing-brand" href="/" aria-label="PrismAI home"><BrandMark /><span className="prism-wordmark">PrismAI</span></a><span>Your connected AI workspace</span><a href="/chat/#privacy">Privacy controls</a><a href="/chat/#knowledge">Knowledge base</a></footer>
     </div>
   );
 }
