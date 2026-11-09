@@ -128,9 +128,9 @@ async def generate(selection, messages, max_tokens=1200):
     answer['estimatedCostUSD'] = await record(answer, usage, entry['pricing'])
     return answer
 
-async def chat(provider, messages):
+async def chat(provider, messages, max_tokens=1200):
     if provider != 'adaptive':
-        return await generate(provider, messages)
+        return await generate(provider, messages, max_tokens)
     models = await model_catalog()
     task = ['mistral', 'groq', 'google', 'openrouter', 'cloudflare'] if re.search(r'code|debug|function|algorithm', messages[-1]['content'], re.I) else ['groq', 'google', 'mistral', 'openrouter', 'cloudflare']
     order = task + [m['id'] for m in models if m['id'] not in task]
@@ -157,7 +157,7 @@ async def chat(provider, messages):
     for _, name in sorted(enumerate(order), key=rank, reverse=True):
         if not any(m['id'] == name and m['configured'] for m in models):
             continue
-        answer = await generate(name, messages)
+        answer = await generate(name, messages, max_tokens)
         attempts.append({'provider': name, 'ok': answer['ok'], 'error': answer.get('error')})
         if answer['ok']:
             return {**answer, 'routing': 'Weighted task prior, completion reliability, latency, estimated cost, and reviewed development accuracy when available. Unlabelled models use a neutral accuracy prior.', 'qualitySamples': quality.get(name, {}).get('samples', 0), 'attempts': attempts}

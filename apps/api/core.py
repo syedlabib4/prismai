@@ -45,6 +45,9 @@ async def database():
         await db.documents.create_index([('owner', 1), ('createdAt', -1)])
         await db.chunks.create_index([('owner', 1), ('documentId', 1)])
         await db.audit.create_index('expiresAt', expireAfterSeconds=0)
+        await db.projects.create_index([('owner', 1), ('createdAt', -1)])
+        await db.assets.create_index([('owner', 1), ('createdAt', -1)])
+        await db.conversations.create_index([('owner', 1), ('id', 1)])
         initialized = True
     return db
 

@@ -12,11 +12,20 @@ import {
   Menu,
   ArrowUp,
   Plus,
-  Paperclip,
   Sparkles,
   MessageSquare,
   Image as ImageIcon,
   X,
+  Film,
+  Globe,
+  Folder,
+  Files,
+  Pencil,
+  Mic,
+  Settings,
+  CircleHelp,
+  LogOut,
+  UserRound,
 } from "lucide-react";
 import {
   AppContext,
@@ -31,9 +40,20 @@ import {
 import { Comparison, Knowledge, Verification, Environments } from "./modules";
 import Analytics from "./analytics";
 import mask from "../../../dist/privacy.js";
+import {
+  WebsiteBuilder,
+  VideoStudio,
+  Projects,
+  Library as SavedLibrary,
+} from "./Studios";
 const routes = [
   ["workspace", "Chat", MessageSquare],
   ["compare", "Model comparison", ArrowLeftRight],
+  ["images", "Image Studio", ImageIcon],
+  ["videos", "Video Studio", Film],
+  ["websites", "Website Builder", Globe],
+  ["projects", "Projects", Folder],
+  ["library", "Library", Files],
   ["knowledge", "Knowledge base", Library],
   ["analytics", "Data analytics", ChartColumn],
   ["environments", "OS environments", Monitor],
@@ -46,10 +66,15 @@ export default function Workspace() {
     [history, setHistory] = useState([]),
     [docs, setDocs] = useState([]),
     [ready, setReady] = useState(false),
-    [connection, setConnection] = useState("Connecting…"),
     [navOpen, setNavOpen] = useState(false),
     [dark, setDark] = useState(false),
     [accountOpen, setAccountOpen] = useState(false),
+    [profileMenu, setProfileMenu] = useState(false),
+    [userPanel, setUserPanel] = useState(null),
+    [renameItem, setRenameItem] = useState(null),
+    [libraryProject, setLibraryProject] = useState(null),
+    [chatVersion, setChatVersion] = useState(0),
+    [voiceLanguage, setVoiceLanguage] = useState("en-US"),
     [privacyOpen, setPrivacyOpen] = useState(false),
     [messages, setMessages] = useState([]),
     [conversationId, setConversationId] = useState(null),
@@ -80,17 +105,14 @@ export default function Workspace() {
   const connect = useCallback(() => {
     if (connectionRequest.current) return connectionRequest.current;
     connectionRequest.current = (async () => {
-      setConnection("Connecting…");
       try {
         const catalog = await api("providers");
         setModels(catalog.providers);
         await api("session", {});
         await refresh();
         setReady(true);
-        setConnection("Connected");
       } catch {
         setReady(false);
-        setConnection("Connection unavailable");
       } finally {
         connectionRequest.current = null;
       }
@@ -107,6 +129,7 @@ export default function Workspace() {
     sync();
     window.addEventListener("hashchange", sync);
     setDark(document.documentElement.dataset.theme === "dark");
+    setVoiceLanguage(localStorage.getItem("prism-voice-language") || "en-US");
     connect();
     return () => {
       window.removeEventListener("hashchange", sync);
@@ -169,6 +192,29 @@ export default function Workspace() {
       document.removeEventListener("keydown", keyboard);
     };
   }, [navOpen]);
+  useEffect(() => {
+    if (!profileMenu) return;
+    const items = [
+      ...document.querySelectorAll(".profile-menu [role=menuitem]"),
+    ];
+    items[0]?.focus();
+    function keyboard(event) {
+      if (event.key === "Escape") {
+        setProfileMenu(false);
+        document.getElementById("profile")?.focus();
+      }
+      if (["ArrowDown", "ArrowUp"].includes(event.key)) {
+        event.preventDefault();
+        const index = items.indexOf(document.activeElement);
+        items[
+          (index + (event.key === "ArrowDown" ? 1 : items.length - 1)) %
+            items.length
+        ]?.focus();
+      }
+    }
+    document.addEventListener("keydown", keyboard);
+    return () => document.removeEventListener("keydown", keyboard);
+  }, [profileMenu]);
   function theme() {
     const value = !dark;
     setDark(value);
@@ -180,6 +226,7 @@ export default function Workspace() {
     );
   }
   function navigate(id) {
+    setProfileMenu(false);
     location.hash = id;
     setRoute(id);
     setNavOpen(false);
@@ -188,11 +235,19 @@ export default function Workspace() {
     if (chatBusy) return;
     setMessages([]);
     setConversationId(null);
+    setChatVersion((value) => value + 1);
     navigate("workspace");
   }
   const context = {
     route,
     navigate,
+    dark,
+    theme,
+    reconnect: connect,
+    voiceLanguage,
+    setVoiceLanguage,
+    libraryProject,
+    setLibraryProject,
     showPrivacy: () => setPrivacyOpen(true),
     models,
     user,
@@ -216,7 +271,12 @@ export default function Workspace() {
     setAnalysis,
   };
   const views = {
-    workspace: <Home />,
+    workspace: <Home key={chatVersion} />,
+    images: <Home initialMode="image" key={"images-" + chatVersion} />,
+    videos: <VideoStudio />,
+    websites: <WebsiteBuilder />,
+    projects: <Projects />,
+    library: <SavedLibrary />,
     compare: <Comparison />,
     knowledge: <Knowledge />,
     analytics: <Analytics />,
@@ -254,7 +314,12 @@ export default function Workspace() {
         <div className="nav-label">WORKSPACE</div>
         <nav id="nav" aria-label="Workspace navigation">
           {routes
-            .filter(([id]) => id !== "verification")
+            .filter(
+              ([id]) =>
+                !["verification", "compare", "knowledge", "analytics"].includes(
+                  id,
+                ),
+            )
             .map(([id, title, Icon]) => (
               <button
                 key={id}
@@ -273,18 +338,29 @@ export default function Workspace() {
         <div className="nav-label recent-label">RECENT CONVERSATIONS</div>
         <div id="recent">
           {history.length ? (
-            history.slice(0, 6).map((item) => (
-              <button
-                key={item.id}
-                disabled={chatBusy}
-                onClick={() => {
-                  setMessages(item.messages || []);
-                  setConversationId(item.id);
-                  navigate("workspace");
-                }}
-              >
-                {item.title}
-              </button>
+            history.map((item) => (
+              <div className="recent-row" key={item.id}>
+                <button
+                  disabled={chatBusy}
+                  onClick={() => {
+                    setChatVersion((value) => value + 1);
+                    setMessages(item.messages || []);
+                    setConversationId(item.id);
+                    navigate("workspace");
+                  }}
+                >
+                  {item.title}
+                </button>
+                <button
+                  className="rename-chat"
+                  aria-label={"Rename " + item.title}
+                  title="Rename conversation"
+                  disabled={chatBusy}
+                  onClick={() => setRenameItem(item)}
+                >
+                  <Pencil size={13} />
+                </button>
+              </div>
             ))
           ) : (
             <small style={{ padding: "0 12px" }}>
@@ -293,10 +369,86 @@ export default function Workspace() {
           )}
         </div>
         <div className="sidebar-bottom">
+          {profileMenu && (
+            <>
+              <button
+                className="profile-dismiss"
+                aria-label="Close profile menu"
+                onClick={() => setProfileMenu(false)}
+              />
+              <div
+                className="profile-menu"
+                role="menu"
+                aria-label="Account options"
+              >
+                <div className="profile-menu-heading">
+                  {user?.name || "Your account"}
+                  <small>{user?.email || "Guest session"}</small>
+                </div>
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setProfileMenu(false);
+                    setNavOpen(false);
+                    setAccountOpen(true);
+                  }}
+                >
+                  <UserRound size={16} /> Profile
+                </button>
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setProfileMenu(false);
+                    setNavOpen(false);
+                    setUserPanel("settings");
+                  }}
+                >
+                  <Settings size={16} /> Settings
+                </button>
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setProfileMenu(false);
+                    setNavOpen(false);
+                    setUserPanel("help");
+                  }}
+                >
+                  <CircleHelp size={16} /> Help
+                </button>
+                <button
+                  role="menuitem"
+                  disabled={chatBusy}
+                  onClick={async () => {
+                    setProfileMenu(false);
+                    if (!user) {
+                      setAccountOpen(true);
+                      return;
+                    }
+                    try {
+                      await api("auth/logout", {});
+                      setMessages([]);
+                      setConversationId(null);
+                      setLibraryProject(null);
+                      await api("session", {});
+                      await refresh();
+                      navigate("workspace");
+                    } catch (error) {
+                      notify(error.message);
+                    }
+                  }}
+                >
+                  <LogOut size={16} />
+                  {user ? "Log out" : "Sign in"}
+                </button>
+              </div>
+            </>
+          )}
           <button
             className="profile"
             id="profile"
-            onClick={() => setAccountOpen(true)}
+            onClick={() => setProfileMenu((value) => !value)}
+            aria-expanded={profileMenu}
+            aria-haspopup="menu"
           >
             <span className="avatar">
               {user?.name?.slice(0, 2).toUpperCase() || "PA"}
@@ -304,9 +456,7 @@ export default function Workspace() {
             <span>
               {user?.name || "Guest workspace"}
               <small>
-                {user
-                  ? "Account synchronized"
-                  : "Sign in for cross-device access"}
+                {user ? "Personal account" : "Sign in to save your work"}
               </small>
             </span>
             <span aria-hidden="true">⌄</span>
@@ -329,48 +479,27 @@ export default function Workspace() {
             <b>{routes.find((r) => r[0] === route)?.[1]}</b>
           </div>
           <div className="header-right">
-            <button
-              id="theme-toggle"
-              onClick={theme}
-              aria-label={
-                dark ? "Switch to light theme" : "Switch to dark theme"
-              }
-              aria-pressed={dark}
-            >
-              {dark ? <Sun size={16} /> : <Moon size={16} />}
-              <span className="theme-label">
-                {dark ? "Light mode" : "Dark mode"}
-              </span>
-            </button>
-            <span
-              className="status"
-              data-state={
-                ready
-                  ? "connected"
-                  : connection.includes("unavailable")
-                    ? "offline"
-                    : "connecting"
-              }
-            >
-              ● {connection}
-            </span>
-            <button id="privacy-top" onClick={() => setPrivacyOpen(true)}>
-              <ShieldCheck size={13} /> Privacy checks on
-            </button>
-            <span className="avatar small">PA</span>
+            {conversationId && route === "workspace" && (
+              <button
+                className="chat-title-button"
+                onClick={() => {
+                  const item = history.find(
+                    (item) => item.id === conversationId,
+                  );
+                  if (item) setRenameItem(item);
+                }}
+                aria-label="Rename current conversation"
+              >
+                <Pencil size={14} /> Rename chat
+              </button>
+            )}
           </div>
         </header>
-        {connection === "Connection unavailable" && (
-          <div className="connection-notice" role="status">
-            <span>Connection unavailable · Data analysis works offline.</span>
-            <button onClick={connect}>Retry connection</button>
-          </div>
-        )}
         <main
           id="main"
           ref={mainRef}
           tabIndex={-1}
-          data-page={route}
+          data-page={route === "images" ? "workspace" : route}
           data-conversation={messages.length > 0}
         >
           <div className="page-content" key={route}>
@@ -387,6 +516,19 @@ export default function Workspace() {
           {toast}
         </div>
       )}
+      {userPanel && (
+        <UserPanel kind={userPanel} onClose={() => setUserPanel(null)} />
+      )}
+      {renameItem && (
+        <RenameConversation
+          item={renameItem}
+          onClose={() => setRenameItem(null)}
+          onSaved={async () => {
+            await refresh();
+            setRenameItem(null);
+          }}
+        />
+      )}
       {accountOpen && <Account onClose={() => setAccountOpen(false)} />}
       {privacyOpen && (
         <PrivacyInfo
@@ -400,15 +542,82 @@ export default function Workspace() {
     </AppContext.Provider>
   );
 }
-function Home() {
+function Home({ initialMode = "auto" } = {}) {
   const ctx = useApp(),
     [prompt, setPrompt] = useState(""),
     [model, setModel] = useState("adaptive"),
-    [mode, setMode] = useState("auto"),
+    [mode, setMode] = useState(initialMode),
     [workflowBusy, setWorkflowBusy] = useState(false);
   const scrollRef = useRef(null);
   const actionRef = useRef(null),
-    uploadRef = useRef(null);
+    uploadRef = useRef(null),
+    speech = useRef(null),
+    fileChooser = useRef(null);
+  const [listening, setListening] = useState(false),
+    [pendingFile, setPendingFile] = useState(null);
+  useEffect(() => () => speech.current?.abort(), []);
+  function dictate() {
+    if (listening) {
+      speech.current?.stop();
+      return;
+    }
+    const Recognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+      ctx.notify(
+        "Voice input is unavailable in this browser. Try Chrome or Edge.",
+      );
+      return;
+    }
+    const recognition = new Recognition();
+    speech.current = recognition;
+    recognition.lang = ctx.voiceLanguage;
+    recognition.onresult = (event) =>
+      setPrompt(
+        (value) => (value ? value + " " : "") + event.results[0][0].transcript,
+      );
+    recognition.onerror = () => {
+      setListening(false);
+      ctx.notify(
+        "Microphone input could not be completed. Check browser permissions.",
+      );
+    };
+    recognition.onend = () => setListening(false);
+    try {
+      recognition.start();
+      setListening(true);
+    } catch {
+      ctx.notify("Microphone could not start.");
+    }
+  }
+  function attachFile(file) {
+    if (!file) return;
+    const target = /\.(csv|tsv|json|xlsx)$/i.test(file.name)
+      ? "data"
+      : /\.(pdf|docx|txt|md)$/i.test(file.name)
+        ? "documents"
+        : null;
+    if (!target) {
+      ctx.notify(
+        "Choose a PDF, DOCX, TXT, Markdown, CSV, TSV, JSON, or XLSX file.",
+      );
+      return;
+    }
+    if (target === "documents" && !ctx.ready) {
+      ctx.notify("Reconnect to upload documents.");
+      return;
+    }
+    setMode(target);
+    setPendingFile(file);
+  }
+  useEffect(() => {
+    if (!pendingFile || !uploadRef.current) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(pendingFile);
+    uploadRef.current.files = transfer.files;
+    uploadRef.current.dispatchEvent(new Event("change", { bubbles: true }));
+    setPendingFile(null);
+  }, [pendingFile, mode]);
   const busy = ctx.chatBusy || workflowBusy;
   useEffect(() => {
     if (["auto", "text", "image"].includes(mode)) {
@@ -462,6 +671,8 @@ function Home() {
   }
   async function send() {
     if (busy || !prompt.trim()) return;
+    speech.current?.abort();
+    setListening(false);
     if (workflow) {
       actionRef.current?.click();
       return;
@@ -515,36 +726,16 @@ function Home() {
   return (
     <div
       className="chat-workbench"
+      data-ready={ctx.ready}
       data-mode={mode}
       data-empty={!ctx.messages.length && !workflow}
     >
-      <div className="task-toolbar" aria-label="Choose a task">
-        {tasks.map(([value, label, description, Icon]) => (
-          <button
-            type="button"
-            key={value}
-            className="task-button"
-            data-mode={value}
-            aria-pressed={mode === value}
-            title={description}
-            disabled={busy}
-            onClick={() => changeMode(value)}
-          >
-            <Icon size={16} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
-      <div className="task-context">
-        <span>{currentTask[1]}</span>
-        <p>{currentTask[2]}</p>
-      </div>
       <div className="chat-scroll-area" ref={scrollRef}>
         {!ctx.messages.length && !workflow && (
           <div className="chat-welcome">
             <img src="/favicon.svg" alt="" width="42" height="42" />
             <h1>One question. A new perspective.</h1>
-            <p>Choose a task above, then ask PrismAI below.</p>
+            <p>Choose a task below, then ask PrismAI.</p>
           </div>
         )}
         <div id="chat" className="chat-area" aria-live="polite">
@@ -693,20 +884,38 @@ function Home() {
             {["text", "documents"].includes(mode) && (
               <ModelSelect id="model" value={model} onChange={setModel} />
             )}
-            {["documents", "data"].includes(mode) && (
-              <button
-                type="button"
-                className="attach-file"
-                disabled={busy || (mode === "documents" && !ctx.ready)}
-                aria-label={
-                  mode === "data" ? "Attach dataset" : "Attach documents"
-                }
-                title={mode === "data" ? "Attach dataset" : "Attach documents"}
-                onClick={() => uploadRef.current?.click()}
-              >
-                <Paperclip size={18} />
-              </button>
-            )}
+            <input
+              ref={fileChooser}
+              hidden
+              type="file"
+              aria-label="Attach file"
+              accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.xlsx"
+              onChange={(event) => {
+                attachFile(event.target.files[0]);
+                event.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              className="composer-plus"
+              aria-label="Upload file"
+              title="Upload document or dataset"
+              disabled={busy}
+              onClick={() => fileChooser.current.click()}
+            >
+              <Plus size={19} />
+            </button>
+            <button
+              type="button"
+              className={"composer-mic" + (listening ? " listening" : "")}
+              aria-label={listening ? "Stop voice input" : "Start voice input"}
+              title="Voice input"
+              aria-pressed={listening}
+              disabled={busy}
+              onClick={dictate}
+            >
+              <Mic size={18} />
+            </button>
             <button
               className="send"
               id="send"
@@ -718,6 +927,28 @@ function Home() {
             </button>
           </div>
         </form>
+        <div className="task-toolbar" aria-label="Choose a task">
+          {tasks.map(([value, label, description, Icon]) => (
+            <button
+              type="button"
+              key={value}
+              className="task-button"
+              data-mode={value}
+              aria-pressed={mode === value}
+              title={description}
+              disabled={busy}
+              onClick={() => changeMode(value)}
+            >
+              <Icon size={16} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="task-context">
+          <span>{currentTask[1]}</span>
+          <p>{currentTask[2]}</p>
+        </div>
+
         {prompt && mask(prompt) !== prompt && (
           <details className="privacy-preview" open>
             <summary>
@@ -751,6 +982,170 @@ function Home() {
         </div>
       </div>
     </div>
+  );
+}
+
+function AppDialog({ title, onClose, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const node = ref.current;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="user-dialog"
+      aria-labelledby="user-dialog-title"
+      onCancel={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="user-dialog-heading">
+        <h2 id="user-dialog-title">{title}</h2>
+        <button onClick={onClose} aria-label="Close dialog">
+          <X size={18} />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+function RenameConversation({ item, onClose, onSaved }) {
+  const [title, setTitle] = useState(item.title || ""),
+    task = useTask();
+  return (
+    <AppDialog title="Rename conversation" onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          task.run(async () => {
+            await api("conversations/" + item.id + "/rename", { title });
+            await onSaved();
+          });
+        }}
+      >
+        <label className="field">
+          Conversation name
+          <input
+            autoFocus
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            maxLength={80}
+            required
+          />
+        </label>
+        <div className="result-actions">
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="primary" disabled={task.busy || !title.trim()}>
+            {task.busy ? "Saving…" : "Save name"}
+          </button>
+        </div>
+        <Notice>{task.error}</Notice>
+      </form>
+    </AppDialog>
+  );
+}
+function UserPanel({ kind, onClose }) {
+  const ctx = useApp();
+  return (
+    <AppDialog
+      title={kind === "help" ? "Help with PrismAI" : "Settings"}
+      onClose={onClose}
+    >
+      {kind === "settings" ? (
+        <>
+          <div className="settings-row">
+            <div>
+              <h3>Appearance</h3>
+              <p>Choose a light or dark workspace.</p>
+            </div>
+            <button id="theme-toggle" onClick={ctx.theme}>
+              {ctx.dark ? <Sun size={16} /> : <Moon size={16} />}{" "}
+              {ctx.dark ? "Light mode" : "Dark mode"}
+            </button>
+          </div>
+          <label className="field">
+            Voice input language
+            <select
+              value={ctx.voiceLanguage}
+              onChange={(event) => {
+                ctx.setVoiceLanguage(event.target.value);
+                localStorage.setItem(
+                  "prism-voice-language",
+                  event.target.value,
+                );
+              }}
+            >
+              <option value="en-US">English</option>
+              <option value="ur-PK">Urdu / Roman Urdu</option>
+            </select>
+          </label>
+          <p className="muted">
+            Voice input uses your browser’s speech service and microphone
+            permissions.
+          </p>
+          <div className="settings-row">
+            <div>
+              <h3>Privacy</h3>
+              <p>Sensitive-data masking is always on.</p>
+            </div>
+            <button
+              onClick={() => {
+                onClose();
+                ctx.showPrivacy();
+              }}
+            >
+              Privacy controls
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="help-topics">
+          <button
+            onClick={async () => {
+              await ctx.reconnect();
+              ctx.notify("Connection retried. Try your message again.");
+            }}
+          >
+            Retry connection
+          </button>
+          <details open>
+            <summary>Start a chat or compare models</summary>
+            <p>
+              Write a message, then choose Auto, Single model, or Compare
+              beneath the input. In Compare, select the models before sending.
+            </p>
+          </details>
+          <details>
+            <summary>Upload a document or dataset</summary>
+            <p>
+              Use the + button beside the input. Documents open the source
+              selector, and spreadsheets open Data. Approve sharing source
+              excerpts before asking document questions.
+            </p>
+          </details>
+          <details>
+            <summary>Rename and revisit conversations</summary>
+            <p>
+              Open a conversation from Recents. Use its pencil button to rename
+              it. Names and messages are saved with your session or account.
+            </p>
+          </details>
+          <details>
+            <summary>Use voice input</summary>
+            <p>
+              Press the microphone, allow browser permission, and speak. Your
+              transcript appears in the input for review before you send. Choose
+              its language in Settings.
+            </p>
+          </details>
+        </div>
+      )}
+    </AppDialog>
   );
 }
 function PrivacyInfo({ onClose }) {

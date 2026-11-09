@@ -72,8 +72,8 @@ class Collection:
         self.saved = []
     async def find_one(self, *args):
         return None
-    async def replace_one(self, query, record, **kwargs):
-        self.saved.append(record)
+    async def update_one(self, query, update, **kwargs):
+        self.saved.append({**update.get("$setOnInsert", {}), **update.get("$set", {})})
     async def insert_one(self, record):
         self.saved.append(record)
 
