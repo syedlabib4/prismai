@@ -5,7 +5,6 @@ import {
   ArrowLeftRight,
   Library,
   ChartColumn,
-  Box,
   Monitor,
   ShieldCheck,
   BadgeCheck,
@@ -37,42 +36,16 @@ import {
   Environments,
 } from "./modules";
 import Analytics from "./analytics";
-import Scene from "./scene";
 const routes = [
   ["workspace", "Overview", LayoutDashboard],
   ["compare", "Model comparison", ArrowLeftRight],
   ["knowledge", "Knowledge base", Library],
   ["analytics", "Data analytics", ChartColumn],
-  ["scene", "3D & VR studio", Box],
   ["environments", "OS environments", Monitor],
   ["privacy", "Privacy & security", ShieldCheck],
   ["verification", "Answer verification", BadgeCheck],
   ["research", "Research & evaluation", FlaskConical],
 ];
-export const initialScene = {
-  name: "Prism scene",
-  background: "#f1eef9",
-  objects: [
-    {
-      id: "object-0",
-      type: "box",
-      color: "#8874d8",
-      position: [-1, 0.7, 0],
-      scale: [1, 1, 1],
-      rotation: [0, 20, 0],
-      animation: "spin",
-    },
-    {
-      id: "object-1",
-      type: "sphere",
-      color: "#67b6a2",
-      position: [1, 0.7, 0],
-      scale: [1, 1, 1],
-      rotation: [0, 0, 0],
-      animation: "bounce",
-    },
-  ],
-};
 export default function Workspace() {
   const [route, setRoute] = useState("workspace"),
     [models, setModels] = useState([]),
@@ -90,7 +63,6 @@ export default function Workspace() {
     [chatBusy, setChatBusy] = useState(false),
     [comparison, setComparison] = useState([]),
     [review, setReview] = useState(null),
-    [scene, setScene] = useState(initialScene),
     [analysis, setAnalysis] = useState(null),
     [toast, setToast] = useState("");
   const mainRef = useRef(null),
@@ -230,8 +202,6 @@ export default function Workspace() {
     setComparison,
     review,
     setReview,
-    scene,
-    setScene,
     analysis,
     setAnalysis,
   };
@@ -240,7 +210,6 @@ export default function Workspace() {
     compare: <Comparison />,
     knowledge: <Knowledge />,
     analytics: <Analytics />,
-    scene: <Scene />,
     environments: <Environments />,
     privacy: <Privacy />,
     verification: <Verification />,
@@ -289,7 +258,6 @@ export default function Workspace() {
                 <Icon size={19} />
               </i>
               {title}
-              {id === "scene" && <em>LAB</em>}
             </button>
           ))}
         </nav>
@@ -385,7 +353,7 @@ export default function Workspace() {
         </header>
         {connection === "Backend unavailable" && (
           <div className="notice" style={{ margin: "18px 24px 0" }}>
-            The backend is currently unavailable. Local analytics and 3D tools
+            The backend is currently unavailable. Local analytics tools
             remain available.{" "}
             <button onClick={connect}>Retry connection</button>
           </div>
@@ -475,12 +443,6 @@ function Home() {
       "Data analytics",
       "Turn your data into a clearer picture with interactive visualizations.",
       ChartColumn,
-    ],
-    [
-      "scene",
-      "3D & VR studio",
-      "Create, animate, and explore supported 3D scenes.",
-      Box,
     ],
     [
       "environments",
@@ -628,7 +590,6 @@ function Home() {
         <button onClick={() => ctx.navigate("knowledge")}>
           Explore my documents
         </button>
-        <button onClick={() => ctx.navigate("scene")}>Create a 3D scene</button>
       </div>
       <div className="section-heading">
         <h2>A workspace for every possibility</h2>
@@ -760,7 +721,7 @@ function Account({ onClose }) {
           <>
             <p className="muted">{ctx.user.email} · Email is not verified.</p>
             <p className="muted">
-              Your account stores conversations, documents, scenes, and
+              Your account stores conversations, documents, and
               experiments across devices.
             </p>
             <button

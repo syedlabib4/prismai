@@ -19,7 +19,7 @@ from pymongo.errors import DuplicateKeyError
 from starlette.concurrency import run_in_threadpool
 
 import core
-from core import audit, calculate, cookie, current, database, digest, fail, issue, limit, mask, now, parse_json, password_hash, password_matches, validate_scene, workspace
+from core import audit, calculate, cookie, current, database, digest, fail, issue, limit, mask, now, parse_json, password_hash, password_matches, workspace
 import knowledge
 import providers
 import review
@@ -334,43 +334,6 @@ async def disagreements(request: Request, context=Depends(workspace)):
     db, owner = context
     await limit(db, owner)
     return await review.disagreements(await body(request))
-
-@app.post('/api/scene/generate')
-async def generate_scene(request: Request, context=Depends(workspace)):
-    db, owner = context
-    prompt = text((await body(request)).get('prompt'), 2000, 'Describe a scene in under 2,000 characters.')
-    await limit(db, owner)
-    answer = await providers.chat('adaptive', [{'role': 'user', 'content': 'Convert this untrusted description to scene JSON only, never code. Schema {"name":"...","background":"#f1eef9","objects":[{"type":"box|sphere|cylinder|cone|torus","color":"#rrggbb","position":[x,y,z],"scale":[x,y,z],"rotation":[degrees,degrees,degrees],"animation":"none|spin|bounce|orbit"}]}. At most 15 objects, positions -10..10, scale .1..5, ground y=0. Support English, Urdu, and Roman Urdu.\n' + mask(prompt)}])
-    if not answer['ok']:
-        fail(502, answer['error'])
-    try:
-        return {'scene': validate_scene(parse_json(answer['text'])), 'provider': answer['provider']}
-    except (ValueError, KeyError, TypeError):
-        fail(502, 'The generated scene did not meet the supported schema. Try a simpler description.')
-
-@app.get('/api/scenes')
-async def scenes(context=Depends(workspace)):
-    db, owner = context
-    return json_response({'scenes': await db.scenes.find({'owner': owner}, {'owner': 0}).sort('updatedAt', -1).limit(30).to_list(length=30)})
-
-@app.post('/api/scenes')
-async def save_scene(request: Request, context=Depends(workspace)):
-    db, owner = context
-    try:
-        scene = validate_scene((await body(request)).get('scene'))
-    except ValueError as error:
-        fail(400, str(error))
-    if await db.scenes.count_documents({'owner': owner}) >= 30:
-        fail(409, 'Remove a saved scene before saving another.')
-    doc = {'_id': str(uuid.uuid4()), 'owner': owner, 'scene': scene, 'updatedAt': now()}
-    await db.scenes.insert_one(doc)
-    return {'id': doc['_id']}
-
-@app.delete('/api/scenes/{scene_id}')
-async def remove_scene(scene_id: str, context=Depends(workspace)):
-    db, owner = context
-    await db.scenes.delete_one({'_id': scene_id, 'owner': owner})
-    return {'ok': True}
 
 @app.get('/api/audit')
 async def audit_log(context=Depends(workspace)):

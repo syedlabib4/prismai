@@ -590,7 +590,7 @@ export function Privacy() {
         <section className="panel">
           <h3>Stored workspace data</h3>
           <p className="muted">
-            Conversations, approved documents, scenes, and experiments are
+            Conversations, approved documents, and experiments are
             stored in MongoDB and scoped to your account or private browser
             session. Guest access is lost if its cookie is cleared.
           </p>

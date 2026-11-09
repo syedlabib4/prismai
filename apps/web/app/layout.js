@@ -2,7 +2,7 @@ import "./globals.css";
 export const metadata = {
   title: "PrismAI · Your intelligence workspace",
   description:
-    "A multi-model AI workspace for research, documents, analytics, 3D creation, and browser Linux desktops.",
+    "A multi-model AI workspace for research, documents, analytics, and browser Linux desktops.",
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },

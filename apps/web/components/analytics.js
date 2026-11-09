@@ -692,37 +692,6 @@ export default function Analytics() {
             ↓ This chart PNG
           </button>
           <button
-            id="chart-3d"
-            onClick={() => {
-              const chosen = groups.slice(0, 30),
-                max = Math.max(1, ...chosen.map((g) => Math.abs(g.value)));
-              ctx.setScene({
-                name: title,
-                background: "#f1eef9",
-                objects: chosen.map((g, i) => ({
-                  id: "bar-" + i,
-                  type: "box",
-                  color: g.value < 0 ? "#c26992" : "#8874d8",
-                  position: [
-                    (i - (chosen.length - 1) / 2) * 0.45,
-                    (Math.abs(g.value) / max) * 2,
-                    0,
-                  ],
-                  scale: [
-                    0.3,
-                    Math.max(0.05, (Math.abs(g.value) / max) * 4),
-                    0.3,
-                  ],
-                  rotation: [0, 0, 0],
-                  animation: "none",
-                })),
-              });
-              ctx.navigate("scene");
-            }}
-          >
-            3D bars (first 30 groups)
-          </button>
-          <button
             id="export-report"
             onClick={() =>
               download("prismai-analytics-report.html", report(), "text/html")
