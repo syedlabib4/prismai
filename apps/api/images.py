@@ -5,7 +5,7 @@ import os
 import re
 
 import httpx
-from core import fail
+from core import fail, mask
 
 MODEL = '@cf/black-forest-labs/flux-1-schnell'
 
@@ -18,6 +18,7 @@ def image_intent(prompt):
                 or re.search(r'(?:تصویر|tasveer|tasvir).{0,60}(?:بنا|bana)', value))
 
 async def generate(prompt):
+    prompt = mask(prompt)
     if len(prompt) > 2048:
         fail(400, 'Image prompts must be 2,048 characters or fewer.')
     account, token = os.getenv('CLOUDFLARE_ACCOUNT_ID', ''), os.getenv('CLOUDFLARE_API_TOKEN', '')

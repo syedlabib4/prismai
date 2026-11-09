@@ -69,10 +69,6 @@
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
 }
-.research-grid {
-  display: grid;
-  gap: 20px;
-}
 .message-label {
   display: flex;
   justify-content: space-between;

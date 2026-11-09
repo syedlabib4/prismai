@@ -85,6 +85,7 @@ async def record(answer, usage=None, pricing=None):
     return cost
 
 async def generate(selection, messages, max_tokens=1200):
+    messages = [{**message, "content": mask(message["content"])} for message in messages]
     models = await model_catalog()
     entry = next((m for m in models if m['id'] == selection), None)
     if not entry or not entry['configured']:

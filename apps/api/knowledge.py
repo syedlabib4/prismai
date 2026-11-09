@@ -72,6 +72,8 @@ async def prepare(data):
         parts = chunks(text)
     if not text.strip():
         fail(400, 'No readable text found.')
+    text = mask(text)
+    parts = [{**part, "text": mask(part["text"])} for part in parts]
     parts, warning, vectors = parts[:64], None, None
     if data.get('allowEmbeddings') is True:
         try:
@@ -105,7 +107,7 @@ async def retrieve(db, owner, question, selected):
         if lexical > 0 or semantic > .35:
             ranked.append({**chunk, 'score': score})
     hits = sorted(ranked, key=lambda c: c['score'], reverse=True)[:6]
-    return {'mode': 'hybrid semantic + keyword' if vector else 'keyword', 'sources': [{'id': i + 1, 'documentId': c['documentId'], 'name': names[c['documentId']], 'page': c.get('page', 1), 'chunk': c.get('index', 0) + 1, 'text': mask(c['text']), 'score': round(c['score'], 3)} for i, c in enumerate(hits)]}
+    return {'mode': 'hybrid semantic + keyword' if vector else 'keyword', 'sources': [{'id': i + 1, 'documentId': c['documentId'], 'name': mask(names[c['documentId']]), 'page': c.get('page', 1), 'chunk': c.get('index', 0) + 1, 'text': mask(c['text']), 'score': round(c['score'], 3)} for i, c in enumerate(hits)]}
 
 async def ask(db, owner, data):
     question = data.get('question')

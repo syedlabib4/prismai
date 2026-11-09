@@ -7,6 +7,7 @@ import math
 import os
 import re
 import secrets
+from privacy import normalize, protect
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -102,7 +103,7 @@ async def audit(db, owner, event, details=None):
     await db.audit.insert_one({'owner': owner, 'event': event, 'details': details or {}, 'at': now(), 'expiresAt': now() + timedelta(days=90)})
 
 def mask(text):
-    text = str(text)
+    text = normalize(text)
     # Contextual cues avoid treating every capitalized phrase as a person's name.
     text = re.sub(r'(?im)(\b(?:my name is|patient name|employee name|full name|name)\s*[:=]?\s+)[A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){0,3}', lambda m: m[1] + '[NAME REDACTED]', text)
     text = re.sub(r'(?i)(\b(?:mera naam|mera nam)\s+)[a-z]+(?:\s+[a-z]+){0,2}(?=\s+hai\b)', lambda m: m[1] + '[NAME REDACTED]', text)
@@ -118,7 +119,7 @@ def mask(text):
             n = int(value) * (2 if i % 2 else 1)
             total += n - 9 if n > 9 else n
         return '[PAYMENT NUMBER REDACTED]' if total % 10 == 0 else m[0]
-    return re.sub(r'\b(?:\d[ -]?){12,18}\d\b', card, text)
+    return protect(re.sub(r'\b(?:\d[ -]?){12,18}\d\b', card, text))
 
 def calculate(expression):
     if not isinstance(expression, str) or len(expression) > 120 or not re.fullmatch(r'[\d\s.+*/()%^-]+', expression) or re.search(r'\d{13}', expression) or '**' in expression or '//' in expression:

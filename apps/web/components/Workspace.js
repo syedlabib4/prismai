@@ -1,25 +1,26 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  LayoutDashboard,
   ArrowLeftRight,
   Library,
   ChartColumn,
   Monitor,
   ShieldCheck,
   BadgeCheck,
-  FlaskConical,
   Sun,
   Moon,
   Menu,
   ArrowUp,
   Plus,
-  ArrowUpRight,
+  Paperclip,
+  Sparkles,
+  MessageSquare,
+  Image as ImageIcon,
+  X,
 } from "lucide-react";
 import {
   AppContext,
   api,
-  Heading,
   Notice,
   Rich,
   ModelSelect,
@@ -27,24 +28,16 @@ import {
   useApp,
   useTask,
 } from "./shared";
-import {
-  Comparison,
-  Knowledge,
-  Privacy,
-  Verification,
-  Research,
-  Environments,
-} from "./modules";
+import { Comparison, Knowledge, Verification, Environments } from "./modules";
 import Analytics from "./analytics";
+import mask from "../../../dist/privacy.js";
 const routes = [
-  ["workspace", "Overview", LayoutDashboard],
+  ["workspace", "Chat", MessageSquare],
   ["compare", "Model comparison", ArrowLeftRight],
   ["knowledge", "Knowledge base", Library],
   ["analytics", "Data analytics", ChartColumn],
   ["environments", "OS environments", Monitor],
-  ["privacy", "Privacy & security", ShieldCheck],
   ["verification", "Answer verification", BadgeCheck],
-  ["research", "Research & evaluation", FlaskConical],
 ];
 export default function Workspace() {
   const [route, setRoute] = useState("workspace"),
@@ -53,11 +46,11 @@ export default function Workspace() {
     [history, setHistory] = useState([]),
     [docs, setDocs] = useState([]),
     [ready, setReady] = useState(false),
-    [connection, setConnection] = useState("Connecting backend…"),
+    [connection, setConnection] = useState("Connecting…"),
     [navOpen, setNavOpen] = useState(false),
     [dark, setDark] = useState(false),
     [accountOpen, setAccountOpen] = useState(false),
-    [masking, setMasking] = useState(true),
+    [privacyOpen, setPrivacyOpen] = useState(false),
     [messages, setMessages] = useState([]),
     [conversationId, setConversationId] = useState(null),
     [chatBusy, setChatBusy] = useState(false),
@@ -87,17 +80,17 @@ export default function Workspace() {
   const connect = useCallback(() => {
     if (connectionRequest.current) return connectionRequest.current;
     connectionRequest.current = (async () => {
-      setConnection("Connecting backend…");
+      setConnection("Connecting…");
       try {
         const catalog = await api("providers");
         setModels(catalog.providers);
         await api("session", {});
         await refresh();
         setReady(true);
-        setConnection("MongoDB connected");
+        setConnection("Connected");
       } catch {
         setReady(false);
-        setConnection("Backend unavailable");
+        setConnection("Connection unavailable");
       } finally {
         connectionRequest.current = null;
       }
@@ -108,12 +101,12 @@ export default function Workspace() {
     function sync() {
       const hash = location.hash.slice(1);
       setRoute(routes.some((r) => r[0] === hash) ? hash : "workspace");
+      setPrivacyOpen(hash === "privacy");
       setNavOpen(false);
     }
     sync();
     window.addEventListener("hashchange", sync);
     setDark(document.documentElement.dataset.theme === "dark");
-    setMasking(localStorage.getItem("prism-mask") !== "false");
     connect();
     return () => {
       window.removeEventListener("hashchange", sync);
@@ -124,6 +117,24 @@ export default function Workspace() {
     document.documentElement.dataset.page = route;
     document.title =
       "PrismAI · " + (routes.find((r) => r[0] === route)?.[1] || "Workspace");
+  }, [route]);
+  useEffect(() => {
+    if (!window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08 },
+    );
+    mainRef.current
+      ?.querySelectorAll(".tool, .panel")
+      .forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
   }, [route]);
   useEffect(() => {
     document.body.classList.toggle("nav-open", navOpen);
@@ -182,6 +193,7 @@ export default function Workspace() {
   const context = {
     route,
     navigate,
+    showPrivacy: () => setPrivacyOpen(true),
     models,
     user,
     history,
@@ -190,8 +202,6 @@ export default function Workspace() {
     refresh,
     ready,
     notify,
-    masking,
-    setMasking,
     messages,
     setMessages,
     conversationId,
@@ -211,9 +221,7 @@ export default function Workspace() {
     knowledge: <Knowledge />,
     analytics: <Analytics />,
     environments: <Environments />,
-    privacy: <Privacy />,
     verification: <Verification />,
-    research: <Research />,
   };
   return (
     <AppContext.Provider value={context}>
@@ -228,38 +236,39 @@ export default function Workspace() {
         />
       )}
       <aside ref={asideRef}>
-        <a className="brand" href="#workspace">
+        <a className="brand" href="/" aria-label="PrismAI home">
           <span className="logo">
             <img src="/favicon.svg" width="33" height="33" alt="" />
           </span>
           Prism<span>AI</span>
         </a>
         <div className="space">
-          P{" "}
+          <span className="workspace-icon">P</span>
           <span>
-            Personal workspace<small>Free workspace</small>
+            Personal workspace<small>Personal account</small>
           </span>
-          <span aria-hidden="true">⌄</span>
         </div>
         <button className="new" id="new" disabled={chatBusy} onClick={newChat}>
           <Plus size={16} /> New conversation
         </button>
         <div className="nav-label">WORKSPACE</div>
         <nav id="nav" aria-label="Workspace navigation">
-          {routes.map(([id, title, Icon]) => (
-            <button
-              key={id}
-              data-go={id}
-              className={route === id ? "active" : ""}
-              aria-current={route === id ? "page" : undefined}
-              onClick={() => navigate(id)}
-            >
-              <i>
-                <Icon size={19} />
-              </i>
-              {title}
-            </button>
-          ))}
+          {routes
+            .filter(([id]) => id !== "verification")
+            .map(([id, title, Icon]) => (
+              <button
+                key={id}
+                data-go={id}
+                className={route === id ? "active" : ""}
+                aria-current={route === id ? "page" : undefined}
+                onClick={() => navigate(id)}
+              >
+                <i>
+                  <Icon size={19} />
+                </i>
+                {title}
+              </button>
+            ))}
         </nav>
         <div className="nav-label recent-label">RECENT CONVERSATIONS</div>
         <div id="recent">
@@ -279,7 +288,7 @@ export default function Workspace() {
             ))
           ) : (
             <small style={{ padding: "0 12px" }}>
-              Your ideas will appear here
+              Start a conversation to see it here
             </small>
           )}
         </div>
@@ -345,25 +354,32 @@ export default function Workspace() {
             >
               ● {connection}
             </span>
-            <button id="privacy-top" onClick={() => navigate("privacy")}>
-              <ShieldCheck size={13} /> Privacy protected
+            <button id="privacy-top" onClick={() => setPrivacyOpen(true)}>
+              <ShieldCheck size={13} /> Privacy checks on
             </button>
             <span className="avatar small">PA</span>
           </div>
         </header>
-        {connection === "Backend unavailable" && (
-          <div className="notice" style={{ margin: "18px 24px 0" }}>
-            The backend is currently unavailable. Local analytics tools
-            remain available.{" "}
+        {connection === "Connection unavailable" && (
+          <div className="connection-notice" role="status">
+            <span>Connection unavailable · Data analysis works offline.</span>
             <button onClick={connect}>Retry connection</button>
           </div>
         )}
-        <main id="main" ref={mainRef} tabIndex={-1}>
-          {views[route]}
+        <main
+          id="main"
+          ref={mainRef}
+          tabIndex={-1}
+          data-page={route}
+          data-conversation={messages.length > 0}
+        >
+          <div className="page-content" key={route}>
+            {views[route]}
+          </div>
         </main>
         <footer>
-          <span>◈ Many models. One clear perspective.</span>
-          <span>PrismAI · Connected AI workspace</span>
+          <span>PrismAI</span>
+          <span>Check important answers against their sources.</span>
         </footer>
       </div>
       {toast && (
@@ -372,6 +388,15 @@ export default function Workspace() {
         </div>
       )}
       {accountOpen && <Account onClose={() => setAccountOpen(false)} />}
+      {privacyOpen && (
+        <PrivacyInfo
+          onClose={() => {
+            setPrivacyOpen(false);
+            if (location.hash === "#privacy")
+              window.history.replaceState(null, "", "#workspace");
+          }}
+        />
+      )}
     </AppContext.Provider>
   );
 }
@@ -379,14 +404,76 @@ function Home() {
   const ctx = useApp(),
     [prompt, setPrompt] = useState(""),
     [model, setModel] = useState("adaptive"),
-    [mode, setMode] = useState("auto");
+    [mode, setMode] = useState("auto"),
+    [workflowBusy, setWorkflowBusy] = useState(false);
+  const scrollRef = useRef(null);
+  const actionRef = useRef(null),
+    uploadRef = useRef(null);
+  const busy = ctx.chatBusy || workflowBusy;
+  useEffect(() => {
+    if (["auto", "text", "image"].includes(mode)) {
+      const area = scrollRef.current;
+      if (area) area.scrollTop = area.scrollHeight;
+    }
+  }, [ctx.messages.length, ctx.chatBusy, mode]);
+  const tasks = [
+    ["auto", "Auto", "Let PrismAI select a model for your question.", Sparkles],
+    [
+      "text",
+      "Single model",
+      "Choose the model you want to answer.",
+      MessageSquare,
+    ],
+    [
+      "compare",
+      "Compare",
+      "Send one question to the selected models.",
+      ArrowLeftRight,
+    ],
+    [
+      "documents",
+      "Documents",
+      "Select sources and approve excerpts, then ask your question.",
+      Library,
+    ],
+    [
+      "data",
+      "Data",
+      "Attach a dataset. Try line chart, analyze, or export report.",
+      ChartColumn,
+    ],
+    ["image", "Images", "Describe the image you want to generate.", ImageIcon],
+  ];
+  const currentTask = tasks.find((task) => task[0] === mode);
+  const workflow = ["compare", "documents", "data"].includes(mode);
+  const placeholders = {
+    auto: "Ask PrismAI a question…",
+    text: "Ask the selected model…",
+    compare: "Ask a question to compare across selected models…",
+    documents: "What would you like to know about your documents?",
+    data: "Try bar chart, line chart, analyze, or export report…",
+    image: "Describe the image you want to create…",
+  };
+  function changeMode(value) {
+    if (busy) return;
+    setMode(value);
+    if (value === "text" && model === "adaptive")
+      setModel(ctx.models.find((item) => item.configured)?.id || "adaptive");
+  }
   async function send() {
-    if (ctx.chatBusy || !prompt.trim()) return;
-    if (!ctx.ready) {
-      ctx.notify("Backend is not connected. Your message has not been sent.");
+    if (busy || !prompt.trim()) return;
+    if (workflow) {
+      actionRef.current?.click();
       return;
     }
-    const outgoing = [...ctx.messages, { role: "user", text: prompt.trim() }];
+    if (!ctx.ready) {
+      ctx.notify("Connect to PrismAI before sending your message.");
+      return;
+    }
+    const safePrompt = mask(prompt.trim());
+    if (safePrompt !== prompt.trim())
+      ctx.notify("Sensitive information was masked before sending.");
+    const outgoing = [...ctx.messages, { role: "user", text: safePrompt }];
     setPrompt("");
     ctx.setMessages(outgoing);
     ctx.setChatBusy(true);
@@ -398,8 +485,8 @@ function Home() {
           imageId,
         })),
         mode,
-        provider: model,
-        masking: ctx.masking,
+        provider: mode === "text" ? model : "adaptive",
+        masking: true,
         conversationId: ctx.conversationId,
       });
       ctx.setMessages([
@@ -425,243 +512,312 @@ function Home() {
       ctx.setChatBusy(false);
     }
   }
-  const cards = [
-    [
-      "compare",
-      "Model comparison",
-      "Explore different perspectives. Compare responses side by side.",
-      ArrowLeftRight,
-    ],
-    [
-      "knowledge",
-      "Knowledge base",
-      "Your documents, connected. Find answers grounded in your sources.",
-      Library,
-    ],
-    [
-      "analytics",
-      "Data analytics",
-      "Turn your data into a clearer picture with interactive visualizations.",
-      ChartColumn,
-    ],
-    [
-      "environments",
-      "OS environments",
-      "Launch an isolated Linux workspace in your browser.",
-      Monitor,
-    ],
-    [
-      "privacy",
-      "Privacy & security",
-      "Manage sensitive data and your privacy preferences.",
-      ShieldCheck,
-    ],
-  ];
   return (
-    <>
-      <div className="hero">
-        <div className="eyebrow">
-          <span className="dot" />A NEW PERSPECTIVE ON INTELLIGENCE
-        </div>
-        <h1>
-          Big ideas. <span>Clearer possibilities.</span>
-        </h1>
-        <p className="sub">
-          Think, compare, and create with the right intelligence by your side.
-        </p>
-      </div>
-      <div id="chat" className="chat-area" aria-live="polite">
-        {ctx.messages.map((m, i) => (
-          <article className={"bubble " + m.role} key={i}>
-            {m.role === "assistant" ? (
-              <>
-                <div className="message-label">
-                  PrismAI <CopyButton text={m.text} />
-                </div>
-                <Rich text={m.text} />
-                {m.imageId && /^[a-f0-9-]{36}$/.test(m.imageId) && (
-                  <figure className="generated-image">
-                    <img
-                      src={"/api/images/" + m.imageId}
-                      alt={m.imageAlt || "AI-generated image"}
-                      loading="lazy"
-                    />
-                    <figcaption>
-                      <span>AI-generated · FLUX.1 Schnell</span>
-                      <a
-                        className="secondary"
-                        href={"/api/images/" + m.imageId + "?download=true"}
-                        download
-                      >
-                        Download image ↓
-                      </a>
-                    </figcaption>
-                  </figure>
-                )}
-                {m.provider && (
-                  <p className="tiny">
-                    {m.provider} · {m.model}
-                    {!m.imageId && " · Not independently verified"}
-                  </p>
-                )}
-              </>
-            ) : (
-              m.text
-            )}
-          </article>
+    <div
+      className="chat-workbench"
+      data-mode={mode}
+      data-empty={!ctx.messages.length && !workflow}
+    >
+      <div className="task-toolbar" aria-label="Choose a task">
+        {tasks.map(([value, label, description, Icon]) => (
+          <button
+            type="button"
+            key={value}
+            className="task-button"
+            data-mode={value}
+            aria-pressed={mode === value}
+            title={description}
+            disabled={busy}
+            onClick={() => changeMode(value)}
+          >
+            <Icon size={16} />
+            <span>{label}</span>
+          </button>
         ))}
       </div>
-      {ctx.chatBusy && (
-        <p className="notice" role="status">
-          {mode === "image"
-            ? "Creating your image… This may take a minute."
-            : "Working on your request…"}
-        </p>
-      )}
-      <form
-        className="composer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
-      >
-        <label className="compose-label">
-          <span>Your message</span>
-          <textarea
-            id="prompt"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ask a question or explore an idea with your connected models…"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                send();
-              }
-            }}
-          />
-        </label>
-        <div className="composer-bottom">
-          <label className="generation-mode">
-            <span>Mode</span>
-            <select
-              aria-label="Generation mode"
-              value={mode}
-              onChange={(e) => setMode(e.target.value)}
-              disabled={ctx.chatBusy}
-            >
-              <option value="auto">Auto · chat & images</option>
-              <option value="image">Create image</option>
-              <option value="text">Text chat</option>
-            </select>
-          </label>
-          {mode !== "image" && (
-            <ModelSelect id="model" value={model} onChange={setModel} />
-          )}
-          <button
-            className="send"
-            id="send"
-            type="submit"
-            aria-label="Send message"
-            disabled={ctx.chatBusy}
-          >
-            {ctx.chatBusy ? "…" : <ArrowUp size={21} />}
-          </button>
+      <div className="task-context">
+        <span>{currentTask[1]}</span>
+        <p>{currentTask[2]}</p>
+      </div>
+      <div className="chat-scroll-area" ref={scrollRef}>
+        {!ctx.messages.length && !workflow && (
+          <div className="chat-welcome">
+            <img src="/favicon.svg" alt="" width="42" height="42" />
+            <h1>One question. A new perspective.</h1>
+            <p>Choose a task above, then ask PrismAI below.</p>
+          </div>
+        )}
+        <div id="chat" className="chat-area" aria-live="polite">
+          {ctx.messages.map((m, i) => (
+            <article className={"bubble " + m.role} key={i}>
+              {m.role === "assistant" ? (
+                <>
+                  <div className="message-label">
+                    PrismAI <CopyButton text={m.text} />
+                  </div>
+                  <Rich text={mask(m.text)} />
+                  {!m.imageId && (
+                    <button
+                      className="verify-response"
+                      onClick={() => {
+                        ctx.setReview({ answer: mask(m.text), evidence: "" });
+                        ctx.navigate("verification");
+                      }}
+                    >
+                      <BadgeCheck size={15} /> Check answer
+                    </button>
+                  )}
+                  {m.imageId && /^[a-f0-9-]{36}$/.test(m.imageId) && (
+                    <figure className="generated-image">
+                      <img
+                        src={"/api/images/" + m.imageId}
+                        alt={m.imageAlt || "AI-generated image"}
+                        loading="lazy"
+                      />
+                      <figcaption>
+                        <span>AI-generated · FLUX.1 Schnell</span>
+                        <a
+                          className="secondary"
+                          href={"/api/images/" + m.imageId + "?download=true"}
+                          download
+                        >
+                          Download image ↓
+                        </a>
+                      </figcaption>
+                    </figure>
+                  )}
+                  {m.provider && (
+                    <p className="tiny">
+                      {m.provider} · {m.model}
+                      {!m.imageId && " · Not independently verified"}
+                    </p>
+                  )}
+                </>
+              ) : (
+                m.text
+              )}
+            </article>
+          ))}
         </div>
-      </form>
-      {mode === "image" && (
-        <p className="tiny">
-          Describe the picture you want. Cloudflare FLUX generates one image per
-          request; provider usage limits apply.
-        </p>
-      )}
-      <div className="prompt-foot">
-        <span>
-          {ctx.masking ? "Sensitive data masking enabled" : "Masking disabled"}
-        </span>
-        <span>English, Urdu & Roman Urdu · Shift + Enter for a new line</span>
-      </div>
-      <div className="suggestions">
-        <button onClick={() => ctx.navigate("compare")}>
-          Compare AI perspectives
-        </button>
-        <button onClick={() => ctx.navigate("analytics")}>
-          Visualize my data
-        </button>
-        <button onClick={() => ctx.navigate("knowledge")}>
-          Explore my documents
-        </button>
-      </div>
-      <div className="section-heading">
-        <h2>A workspace for every possibility</h2>
-        <span>From a first thought to what’s next</span>
-      </div>
-      <div className="tools">
-        {cards.map(([id, title, desc, Icon], i) => (
-          <button
-            className="tool"
-            data-go={id}
-            key={id}
-            onClick={() => ctx.navigate(id)}
-            style={{
-              "--tint": "var(--accent-soft)",
-              "--tone": "var(--purple)",
-            }}
+        {workflow && (
+          <section
+            className="composer-workflow"
+            aria-label={mode + " workspace"}
+            key={mode}
           >
-            <div className="tool-top">
-              <span className="tool-icon">
-                <Icon size={21} />
-              </span>
-              <span className="tag">
-                {
-                  [
-                    "MULTI-MODEL",
-                    "DOCUMENTS",
-                    "INSIGHTS",
-                    "IMMERSIVE",
-                    "SANDBOX",
-                    "PROTECTED",
-                  ][i]
+            {mode === "compare" && (
+              <Comparison
+                embedded
+                composerQuestion={prompt}
+                actionRef={actionRef}
+                onBusyChange={setWorkflowBusy}
+              />
+            )}
+            {mode === "documents" && (
+              <Knowledge
+                embedded
+                composerQuestion={prompt}
+                composerModel={model}
+                actionRef={actionRef}
+                uploadRef={uploadRef}
+                onBusyChange={setWorkflowBusy}
+              />
+            )}
+            {mode === "data" && (
+              <Analytics
+                embedded
+                composerQuestion={prompt}
+                actionRef={actionRef}
+                uploadRef={uploadRef}
+                onBusyChange={setWorkflowBusy}
+              />
+            )}
+          </section>
+        )}
+        {ctx.chatBusy && (
+          <p className="notice" role="status">
+            {mode === "image"
+              ? "Creating your image… This may take a minute."
+              : "Working on your request…"}
+          </p>
+        )}
+        {workflowBusy && (
+          <p className="notice" role="status">
+            Working on your selected task…
+          </p>
+        )}
+      </div>
+      <div className="composer-dock">
+        <form
+          className="composer"
+          aria-busy={busy}
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+        >
+          <label className="compose-label">
+            <span>Your message</span>
+            <textarea
+              id="prompt"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder={placeholders[mode]}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  send();
                 }
-              </span>
-            </div>
-            <h3>{title}</h3>
-            <p>{desc}</p>
-            <span className="arrow">
-              <ArrowUpRight size={14} />
-            </span>
-          </button>
-        ))}
-      </div>
-      <div className="bottom-grid">
-        <section className="panel">
-          <div className="section-heading" style={{ margin: 0 }}>
-            <h2>Different models. Shared possibilities.</h2>
-            <span>{ctx.models.length} catalog-listed models</span>
-          </div>
-          <div className="model-list">
-            {["Groq", "OpenRouter", "Mistral", "Cloudflare", "Google"].map(
-              (p) => (
-                <span key={p}>{p}</span>
-              ),
+              }}
+            />
+          </label>
+          <div className="composer-bottom">
+            <label className="generation-mode mobile-mode">
+              <span>Mode</span>
+              <select
+                aria-label="Generation mode"
+                value={mode}
+                onChange={(e) => {
+                  changeMode(e.target.value);
+                }}
+                disabled={busy}
+              >
+                <option value="auto">Auto</option>
+                <option value="compare">Compare models</option>
+                <option value="documents">Ask documents</option>
+                <option value="data">Analyze data</option>
+                <option value="image">Create image</option>
+                <option value="text">Choose a model</option>
+              </select>
+            </label>
+            {["text", "documents"].includes(mode) && (
+              <ModelSelect id="model" value={model} onChange={setModel} />
             )}
+            {["documents", "data"].includes(mode) && (
+              <button
+                type="button"
+                className="attach-file"
+                disabled={busy || (mode === "documents" && !ctx.ready)}
+                aria-label={
+                  mode === "data" ? "Attach dataset" : "Attach documents"
+                }
+                title={mode === "data" ? "Attach dataset" : "Attach documents"}
+                onClick={() => uploadRef.current?.click()}
+              >
+                <Paperclip size={18} />
+              </button>
+            )}
+            <button
+              className="send"
+              id="send"
+              type="submit"
+              aria-label={workflow ? "Run selected task" : "Send message"}
+              disabled={busy || !prompt.trim()}
+            >
+              {busy ? "…" : <ArrowUp size={21} />}
+            </button>
           </div>
-          <p className="model-note">
-            Adaptive selection uses task priors and observed completion success
-            and latency. Unknown costs and factual accuracy remain explicit.
-          </p>
-        </section>
-        <section className="panel privacy-panel">
-          <h2>Your ideas stay yours.</h2>
-          <p>
-            Approved document retrieval and sensitive-data masking keep you in
-            control.
-          </p>
-          <button onClick={() => ctx.navigate("privacy")}>
-            Explore privacy controls →
+        </form>
+        {prompt && mask(prompt) !== prompt && (
+          <details className="privacy-preview" open>
+            <summary>
+              Sensitive information detected · protected preview
+            </summary>
+            <p>
+              This redacted text will be sent. Edit your message above if
+              needed.
+            </p>
+            <pre>{mask(prompt)}</pre>
+          </details>
+        )}
+        <div className="prompt-foot">
+          <button
+            type="button"
+            className="privacy-enforced"
+            onClick={ctx.showPrivacy}
+            aria-label="Privacy protection information"
+          >
+            <ShieldCheck size={15} /> Sensitive-data masking always on
           </button>
-        </section>
+          <span>
+            {mode === "data"
+              ? "Commands apply to the dataset shown above."
+              : mode === "documents"
+                ? "Select sources and approve excerpts above, then send your question."
+                : mode === "compare"
+                  ? "Choose models above, then send your question."
+                  : "English, Urdu & Roman Urdu · Shift + Enter for a new line"}
+          </span>
+        </div>
       </div>
-    </>
+    </div>
+  );
+}
+function PrivacyInfo({ onClose }) {
+  const ctx = useApp(),
+    dialog = useRef(null),
+    task = useTask();
+  useEffect(() => {
+    const node = dialog.current;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="privacy-info"
+      aria-labelledby="privacy-info-title"
+      onCancel={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="privacy-info-head">
+        <ShieldCheck size={23} />
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close privacy information"
+        >
+          <X size={18} />
+        </button>
+      </div>
+      <h2 id="privacy-info-title">Privacy, built into your chat.</h2>
+      <p>
+        Supported emails, labelled passwords and API keys, identity numbers, and
+        written-out digit sequences are masked before AI requests.
+      </p>
+      <div className="privacy-info-note">
+        Protection is always on. A redacted preview appears when sensitive text
+        is detected.
+      </div>
+      <p className="muted">
+        Unfamiliar formats can escape detection. Review the preview and avoid
+        sharing credentials or identity documents.
+      </p>
+      <div className="privacy-data-controls">
+        <h3>Saved conversations</h3>
+        <p>
+          Your conversations are associated with your private session or
+          account.
+        </p>
+        <button
+          disabled={!ctx.ready || task.busy || ctx.chatBusy}
+          onClick={() =>
+            task.run(async () => {
+              await api("conversations", undefined, "DELETE");
+              ctx.setMessages([]);
+              ctx.setConversationId(null);
+              await ctx.refresh();
+              ctx.notify("Saved conversations cleared.");
+            })
+          }
+        >
+          {task.busy ? "Clearing…" : "Clear saved conversations"}
+        </button>
+      </div>
+      <Notice>{task.error}</Notice>
+    </dialog>
   );
 }
 function Account({ onClose }) {
@@ -721,8 +877,7 @@ function Account({ onClose }) {
           <>
             <p className="muted">{ctx.user.email} · Email is not verified.</p>
             <p className="muted">
-              Your account stores conversations, documents, and
-              experiments across devices.
+              Your account stores conversations and documents across devices.
             </p>
             <button
               disabled={task.busy}

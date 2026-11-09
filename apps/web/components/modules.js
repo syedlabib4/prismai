@@ -10,15 +10,18 @@ import {
   ModelSelect,
   Metrics,
   CopyButton,
-  Table,
-  download,
   number,
 } from "./shared";
 import mask from "../../../dist/privacy.js";
 
-export function Comparison() {
+export function Comparison({
+  composerQuestion,
+  actionRef,
+  onBusyChange,
+  embedded = false,
+} = {}) {
   const ctx = useApp(),
-    [question, setQuestion] = useState(""),
+    [localQuestion, setQuestion] = useState(""),
     [selected, setSelected] = useState([]),
     [search, setSearch] = useState(""),
     [open, setOpen] = useState(!ctx.comparison.length),
@@ -26,6 +29,10 @@ export function Comparison() {
     [conflicts, setConflicts] = useState(null),
     task = useTask(),
     conflictTask = useTask();
+  const question = composerQuestion ?? localQuestion;
+  useEffect(() => {
+    onBusyChange?.(task.busy);
+  }, [task.busy, onBusyChange]);
   useEffect(() => {
     if (!selected.length && ctx.models.length)
       setSelected(
@@ -36,6 +43,7 @@ export function Comparison() {
       );
   }, [ctx.models]);
   async function compare() {
+    if (task.busy || !ctx.ready) return;
     if (!question.trim() || !selected.length) {
       task.setError("Enter a question and select models.");
       return;
@@ -50,9 +58,9 @@ export function Comparison() {
           `Requesting models ${i + 1}–${Math.min(i + 5, selected.length)} of ${selected.length}…`,
         );
         const data = await api("compare", {
-          question,
+          question: mask(question),
           providers: selected.slice(i, i + 5),
-          masking: ctx.masking,
+          masking: true,
         });
         results.push(...data.results);
         ctx.setComparison([...results]);
@@ -73,7 +81,7 @@ export function Comparison() {
         Each selected model receives your masked question. Comparisons run in
         batches of five.
       </Notice>
-      <label className="field">
+      <label className="field" hidden={embedded}>
         Question
         <textarea
           id="question"
@@ -138,6 +146,8 @@ export function Comparison() {
       </details>
       <button
         id="run-compare"
+        ref={actionRef}
+        hidden={embedded}
         className="primary"
         disabled={task.busy || !ctx.ready}
         onClick={compare}
@@ -238,12 +248,19 @@ export function Comparison() {
   );
 }
 
-export function Knowledge() {
+export function Knowledge({
+  composerQuestion,
+  composerModel,
+  actionRef,
+  uploadRef,
+  onBusyChange,
+  embedded = false,
+} = {}) {
   const ctx = useApp(),
     [embedConsent, setEmbedConsent] = useState(false),
     [qaConsent, setQaConsent] = useState(false),
     [selected, setSelected] = useState([]),
-    [question, setQuestion] = useState(""),
+    [localQuestion, setQuestion] = useState(""),
     [model, setModel] = useState("adaptive"),
     [answer, setAnswer] = useState(null),
     [query, setQuery] = useState(""),
@@ -251,6 +268,10 @@ export function Knowledge() {
     [uploadState, setUploadState] = useState(""),
     task = useTask(),
     uploadTask = useTask();
+  const question = composerQuestion ?? localQuestion;
+  useEffect(() => {
+    onBusyChange?.(task.busy || uploadTask.busy);
+  }, [task.busy, uploadTask.busy, onBusyChange]);
   async function upload(files) {
     await uploadTask.run(async () => {
       for (const file of files) {
@@ -305,6 +326,7 @@ export function Knowledge() {
         </label>
         <input
           id="docs"
+          ref={uploadRef}
           aria-label="Upload approved documents"
           type="file"
           accept=".txt,.md,.pdf,.docx"
@@ -399,7 +421,7 @@ export function Knowledge() {
             <p className="muted">Upload at least one document.</p>
           )}
         </div>
-        <label className="field">
+        <label className="field" hidden={embedded}>
           Question
           <textarea
             id="kb-question"
@@ -409,7 +431,7 @@ export function Knowledge() {
             placeholder="What do these documents say about…?"
           />
         </label>
-        <label className="field">
+        <label className="field" hidden={embedded}>
           Answer model
           <ModelSelect id="kb-model" value={model} onChange={setModel} />
         </label>
@@ -426,6 +448,8 @@ export function Knowledge() {
         <button
           className="primary"
           id="ask-docs"
+          ref={actionRef}
+          hidden={embedded}
           disabled={task.busy || !ctx.ready}
           onClick={() =>
             task.run(async () => {
@@ -433,8 +457,8 @@ export function Knowledge() {
                 throw Error("Approve sending retrieved excerpts first.");
               setAnswer(
                 await api("knowledge/ask", {
-                  question,
-                  provider: model,
+                  question: mask(question),
+                  provider: composerModel ?? model,
                   documents: selected,
                   consent: true,
                 }),
@@ -529,118 +553,6 @@ export function Knowledge() {
   );
 }
 
-export function Privacy() {
-  const ctx = useApp(),
-    [sample, setSample] = useState(
-      "Contact me at student@example.com or 03001234567",
-    ),
-    [events, setEvents] = useState([]),
-    task = useTask();
-  useEffect(() => {
-    if (ctx.ready)
-      api("audit")
-        .then((d) => setEvents(d.events))
-        .catch(() => {});
-  }, [ctx.ready]);
-  return (
-    <>
-      <Heading title="Your data. Your control.">
-        Review what leaves your browser, manage saved work, and inspect account
-        activity.
-      </Heading>
-      <section className="panel">
-        <h3>Sensitive-data masking</h3>
-        <div className="switch-row">
-          <div>
-            Mask supported sensitive-data patterns
-            <p className="muted">
-              Applied on the backend before chat is sent to providers. Pattern
-              matching does not identify every sensitive fact.
-            </p>
-          </div>
-          <input
-            id="mask-toggle"
-            aria-label="Enable sensitive-data masking"
-            type="checkbox"
-            checked={ctx.masking}
-            onChange={(e) => {
-              ctx.setMasking(e.target.checked);
-              localStorage.setItem("prism-mask", String(e.target.checked));
-            }}
-          />
-        </div>
-        <label className="field">
-          Try the masking preview
-          <textarea
-            id="sample"
-            value={sample}
-            onChange={(e) => setSample(e.target.value)}
-          />
-        </label>
-        <div className="doc-hit source-hit" id="masked">
-          {mask(sample)}
-        </div>
-        <p className="tiny">
-          Common emails, Pakistani phone/CNIC patterns, API keys, labelled
-          secrets, and valid payment-number patterns. Contextual names and
-          addresses may remain.
-        </p>
-      </section>
-      <div className="bottom-grid">
-        <section className="panel">
-          <h3>Stored workspace data</h3>
-          <p className="muted">
-            Conversations, approved documents, and experiments are
-            stored in MongoDB and scoped to your account or private browser
-            session. Guest access is lost if its cookie is cleared.
-          </p>
-          <button
-            id="clear-history"
-            disabled={task.busy}
-            onClick={() =>
-              task.run(async () => {
-                await api("conversations", undefined, "DELETE");
-                ctx.setMessages([]);
-                ctx.setConversationId(null);
-                await ctx.refresh();
-                ctx.notify("Conversation history cleared.");
-              })
-            }
-          >
-            Clear saved conversation history
-          </button>
-          <Notice>{task.error}</Notice>
-        </section>
-        <section className="panel">
-          <h3>Private sessions</h3>
-          <p className="muted">
-            An HttpOnly cookie identifies your workspace. Passwords use salted
-            scrypt hashes. Account sessions expire after 30 days. Email
-            verification and password recovery are not implemented.
-          </p>
-          <p className="muted">
-            Approved retrieval and embeddings require consent. Browser dictation
-            may use the browser’s speech service. Masking is not a comprehensive
-            privacy guarantee.
-          </p>
-        </section>
-      </div>
-      <section className="panel" style={{ marginTop: 20 }}>
-        <h3>Metadata-only audit history</h3>
-        <Table
-          headers={["Event", "Time", "Details"]}
-          rows={events.map((e) => [
-            e.event,
-            new Date(e.at).toLocaleString(),
-            JSON.stringify(e.details || {}),
-          ])}
-        />
-        {!events.length && <p className="muted">No audit events yet.</p>}
-      </section>
-    </>
-  );
-}
-
 export function Verification() {
   const ctx = useApp(),
     [answer, setAnswer] = useState(ctx.review?.answer || ""),
@@ -661,8 +573,8 @@ export function Verification() {
         uncertainty made explicit.
       </Heading>
       <Notice>
-        An AI reviewer checks supplied evidence. Evidence coverage is not
-        calibrated confidence or proof of real-world truth.
+        Inspect the source passages and calculation checks before relying on an
+        answer.
       </Notice>
       <label className="field">
         Answer to review
@@ -776,218 +688,6 @@ const sus = [
   "I felt very confident using the system.",
   "I needed to learn a lot of things before I could get going with this system.",
 ];
-export function Research() {
-  const ctx = useApp(),
-    [data, setData] = useState(null),
-    [question, setQuestion] = useState("What is 17 multiplied by 23?"),
-    [expected, setExpected] = useState("391"),
-    [single, setSingle] = useState("groq"),
-    [fixed, setFixed] = useState(["groq", "cloudflare", "google"]),
-    [ratings, setRatings] = useState(Array(10).fill("")),
-    [survey, setSurvey] = useState(null),
-    task = useTask(),
-    surveyTask = useTask();
-  async function refresh() {
-    setData(await api("research"));
-  }
-  useEffect(() => {
-    if (ctx.ready) refresh().catch((e) => task.setError(e.message));
-  }, [ctx.ready]);
-  async function evaluate(q = question, a = expected) {
-    await api("research/evaluate", { question: q, expected: a, single, fixed });
-    await refresh();
-  }
-  return (
-    <>
-      <Heading title="Measure what actually works.">
-        Compare single-model, fixed multi-model, and adaptive strategies using
-        recorded outcomes.
-      </Heading>
-      <Notice>
-        This is an evaluation pilot, not proof of superior accuracy. Use
-        independently labelled held-out examples for your FYP study. Unknown
-        costs remain unknown.
-      </Notice>
-      <div className="research-grid">
-        <section className="panel">
-          <h3>Run a labelled case</h3>
-          <label className="field">
-            Question
-            <textarea
-              id="eval-question"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-            />
-          </label>
-          <label className="field">
-            Expected short answer
-            <input
-              id="eval-expected"
-              value={expected}
-              onChange={(e) => setExpected(e.target.value)}
-            />
-          </label>
-          <label className="field">
-            Single-model baseline
-            <ModelSelect
-              id="single-model"
-              adaptive={false}
-              value={single}
-              onChange={setSingle}
-            />
-          </label>
-          <h3>Fixed multi-model baseline (up to three)</h3>
-          <div className="model-grid">
-            {ctx.models.map((m) => (
-              <label key={m.id}>
-                <input
-                  className="fixed-model"
-                  type="checkbox"
-                  disabled={!m.configured}
-                  checked={fixed.includes(m.id)}
-                  onChange={(e) => {
-                    if (e.target.checked && fixed.length >= 3) {
-                      ctx.notify("Select at most three fixed models.");
-                      return;
-                    }
-                    setFixed(
-                      e.target.checked
-                        ? [...fixed, m.id]
-                        : fixed.filter((id) => id !== m.id),
-                    );
-                  }}
-                />
-                {m.label}
-              </label>
-            ))}
-          </div>
-          <button
-            className="primary"
-            id="run-evaluation"
-            disabled={task.busy || !ctx.ready}
-            onClick={() => task.run(() => evaluate())}
-          >
-            {task.busy ? "Running evaluation…" : "Evaluate three strategies"}
-          </button>{" "}
-          <button
-            id="run-pilot"
-            disabled={task.busy || !ctx.ready}
-            onClick={() =>
-              task.run(async () => {
-                for (const item of data?.dataset || [])
-                  await evaluate(item.question, item.expected);
-              })
-            }
-          >
-            Run five-case smoke pilot
-          </button>
-          <Notice>{task.error}</Notice>
-        </section>
-        <section className="panel">
-          <h3>Recorded experiments</h3>
-          <p className="muted">{data?.method}</p>
-          <button
-            id="export-research"
-            onClick={() =>
-              download(
-                "prismai-experiments.json",
-                JSON.stringify(data?.experiments || [], null, 2),
-                "application/json",
-              )
-            }
-          >
-            Export observed results
-          </button>
-          <Table
-            headers={[
-              "Question",
-              "Strategy",
-              "Correct",
-              "Latency",
-              "Tokens",
-              "Estimated cost",
-            ]}
-            rows={(data?.experiments || []).flatMap((e) =>
-              Object.entries(e.strategies).map(([name, r]) => [
-                e.question,
-                name,
-                r.ok ? (r.correct ? "Yes" : "No") : "Failed",
-                r.latencyMs + " ms",
-                r.tokens,
-                r.estimatedCostUSD == null
-                  ? "Unknown"
-                  : "$" + r.estimatedCostUSD.toFixed(6),
-              ]),
-            )}
-          />
-        </section>
-        <section className="panel">
-          <h3>Operational model metrics</h3>
-          <p className="tiny">Completion success is not factual accuracy.</p>
-          <Table
-            headers={["Model", "Attempts", "Completions", "Mean latency"]}
-            rows={(data?.metrics || []).map((m) => [
-              m.model || m._id,
-              m.attempts,
-              m.successes,
-              number(m.totalLatencyMs / Math.max(1, m.attempts)) + " ms",
-            ])}
-          />
-        </section>
-        <section className="panel">
-          <h3>System Usability Scale</h3>
-          <p className="muted">
-            Rate 1 (strongly disagree) to 5 (strongly agree). Submit your own
-            experience; do not fabricate participant responses.
-          </p>
-          <div id="sus-items">
-            {sus.map((q, i) => (
-              <label className="field" key={q}>
-                {i + 1}. {q}
-                <select
-                  className="sus-answer"
-                  value={ratings[i]}
-                  onChange={(e) =>
-                    setRatings(
-                      ratings.map((v, j) => (j === i ? e.target.value : v)),
-                    )
-                  }
-                >
-                  <option value="">Select rating</option>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n}>{n}</option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-          <button
-            id="submit-sus"
-            disabled={surveyTask.busy || !ctx.ready}
-            onClick={() =>
-              surveyTask.run(async () => {
-                if (ratings.some((v) => !v))
-                  throw Error("Answer all 10 items.");
-                setSurvey(
-                  await api("research/survey", {
-                    answers: ratings.map(Number),
-                  }),
-                );
-              })
-            }
-          >
-            Submit usability response
-          </button>
-          <Notice>
-            {surveyTask.error ||
-              (survey && `SUS score: ${survey.score}. ${survey.notice}`)}
-          </Notice>
-        </section>
-      </div>
-    </>
-  );
-}
-
 export function Environments() {
   const ctx = useApp(),
     [status, setStatus] = useState(null),

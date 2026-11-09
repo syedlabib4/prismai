@@ -91,7 +91,13 @@ function delimited(input, separator) {
   }
   return rows;
 }
-export default function Analytics() {
+export default function Analytics({
+  composerQuestion,
+  actionRef,
+  uploadRef,
+  onBusyChange,
+  embedded = false,
+} = {}) {
   const ctx = useApp(),
     [data, setData] = useState(ctx.analysis?.data || sample),
     [settings, setSettings] = useState(
@@ -115,17 +121,15 @@ export default function Analytics() {
     revision = useRef(0);
   const profiles = useMemo(
     () =>
-      engine
-        .profile(data.headers, data.rows)
-        .map((c) => ({
-          ...c,
-          type: types[c.index] || c.type,
-          invalid: data.rows.filter(
-            (r) =>
-              String(r[c.index] ?? "").trim() &&
-              engine.numeric(r[c.index]) === null,
-          ).length,
-        })),
+      engine.profile(data.headers, data.rows).map((c) => ({
+        ...c,
+        type: types[c.index] || c.type,
+        invalid: data.rows.filter(
+          (r) =>
+            String(r[c.index] ?? "").trim() &&
+            engine.numeric(r[c.index]) === null,
+        ).length,
+      })),
     [data, types],
   );
   const measures = profiles.filter((c) =>
@@ -360,6 +364,33 @@ export default function Analytics() {
       "text/csv",
     );
   }
+  useEffect(() => {
+    onBusyChange?.(task.busy);
+  }, [task.busy, onBusyChange]);
+  async function applyCommand(command) {
+    const c = command.toLowerCase(),
+      type = /pie|پائی/.test(c)
+        ? "pie"
+        : /line|لائن/.test(c)
+          ? "line"
+          : /bar|بار|ستون/.test(c)
+            ? "bar"
+            : null;
+    if (type) {
+      update("chart", type);
+      return "Applied chart selection.";
+    }
+    if (/export|report|رپورٹ/.test(c)) {
+      download("prismai-analytics-report.html", report(), "text/html");
+      return "Report downloaded.";
+    }
+    if (/analy|insight|تجزیہ/.test(c)) {
+      await analyze();
+      return "Interpretation requested.";
+    }
+    return "Try bar chart, line chart, report export, or analyze.";
+  }
+
   function report() {
     const charts = Array.from(
       { length: Math.ceil(groups.length / 12) },
@@ -446,6 +477,22 @@ export default function Analytics() {
   }
   return (
     <>
+      {embedded && (
+        <button
+          hidden
+          ref={actionRef}
+          disabled={task.busy}
+          onClick={async () => {
+            try {
+              setMessage(await applyCommand(composerQuestion || ""));
+            } catch (error) {
+              setMessage(error.message);
+            }
+          }}
+        >
+          Apply data command
+        </button>
+      )}
       <Heading title="Understand your data.">
         Choose what to compare, inspect data quality, and explore every result.
       </Heading>
@@ -454,6 +501,7 @@ export default function Analytics() {
           Upload a table
           <input
             id="csv"
+            ref={uploadRef}
             type="file"
             accept=".csv,.tsv,.json,.xlsx"
             onChange={(e) => {
@@ -826,31 +874,7 @@ export default function Analytics() {
           <Rich text={insights} />
         </div>
       </section>
-      <VoiceControls
-        onCommand={async (command) => {
-          const c = command.toLowerCase(),
-            type = /pie|پائی/.test(c)
-              ? "pie"
-              : /line|لائن/.test(c)
-                ? "line"
-                : /bar|بار|ستون/.test(c)
-                  ? "bar"
-                  : null;
-          if (type) {
-            update("chart", type);
-            return "Applied chart selection.";
-          }
-          if (/export|report|رپورٹ/.test(c)) {
-            download("prismai-analytics-report.html", report(), "text/html");
-            return "Report downloaded.";
-          }
-          if (/analy|insight|تجزیہ/.test(c)) {
-            await analyze();
-            return "Interpretation requested.";
-          }
-          return "Try bar chart, line chart, report export, or analyze.";
-        }}
-      />
+      <VoiceControls onCommand={applyCommand} />
     </>
   );
 }

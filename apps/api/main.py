@@ -4,7 +4,6 @@ import json
 import math
 import os
 import re
-import time
 import uuid
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
@@ -204,7 +203,7 @@ async def chat(request: Request, context=Depends(workspace)):
         if not isinstance(message, dict) or message.get('role') not in ['user', 'assistant']:
             fail(400, 'Invalid message.')
         value = text(message.get('text'), 30000, 'Invalid message.', required=False)
-        messages.append({'role': message['role'], 'content': value if data.get('masking') is False else mask(value)})
+        messages.append({'role': message['role'], 'content': mask(value)})
     if sum(len(m['content']) for m in messages) > 30000 or messages[-1]['role'] != 'user':
         fail(400, 'Conversation exceeds limits. Start a new conversation.')
     provider = data.get('provider', 'adaptive')
@@ -236,7 +235,7 @@ async def chat(request: Request, context=Depends(workspace)):
         record['messages'][-1].update({k: answer[k] for k in ['imageId', 'imageUrl', 'imageAlt']})
     try:
         await db.conversations.replace_one({'_id': record['_id'], 'owner': owner}, record, upsert=True)
-        await audit(db, owner, 'chat_completed', {'provider': answer['provider'], 'model': answer.get('model'), 'tokens': answer.get('tokens'), 'masking': data.get('masking') is not False})
+        await audit(db, owner, 'chat_completed', {'provider': answer['provider'], 'model': answer.get('model'), 'tokens': answer.get('tokens'), 'masking': True})
         return {**answer, 'conversationId': conversation_id, 'saved': True}
     except Exception:
         return {**answer, 'conversationId': conversation_id, 'saved': False, 'warning': 'Response received, but history could not be saved.'}
@@ -251,7 +250,7 @@ async def compare(request: Request, context=Depends(workspace)):
     if not isinstance(selected, list) or not 1 <= len(selected) <= 5 or any(not isinstance(p, str) or p not in available for p in selected) or len(set(selected)) != len(selected):
         fail(400, 'Select between one and five models per request.')
     await limit(db, owner, len(selected))
-    messages = [{'role': 'user', 'content': question if data.get('masking') is False else mask(question)}]
+    messages = [{'role': 'user', 'content': mask(question)}]
     return {'results': await asyncio.gather(*(providers.generate(p, messages) for p in selected)), 'verification': 'Not independently verified. Agreement is not proof.'}
 
 @app.get('/api/documents')
@@ -268,7 +267,7 @@ async def upload(request: Request, context=Depends(workspace)):
     if data.get('allowEmbeddings') is True:
         await limit(db, owner)
     prepared = await knowledge.prepare(data)
-    doc = {'_id': str(uuid.uuid4()), 'owner': owner, 'name': data['name'], 'text': prepared['text'], 'indexMode': prepared['indexMode'], 'truncated': prepared['truncated'], 'createdAt': now()}
+    doc = {'_id': str(uuid.uuid4()), 'owner': owner, 'name': mask(data['name']), 'text': prepared['text'], 'indexMode': prepared['indexMode'], 'truncated': prepared['truncated'], 'createdAt': now()}
     await db.documents.insert_one(doc)
     await db.chunks.insert_many([{'_id': str(uuid.uuid4()), 'owner': owner, 'documentId': doc['_id'], 'index': i, **p} for i, p in enumerate(prepared['parts'])])
     await audit(db, owner, 'document_uploaded', {'format': data['name'].split('.')[-1], 'mode': prepared['indexMode'], 'chunks': len(prepared['parts'])})
@@ -354,52 +353,6 @@ async def insights(request: Request, context=Depends(workspace)):
     if answer['ok']:
         return answer
     return {'ok': True, 'provider': 'Computed summary (AI unavailable)', 'text': f'Computed summary — AI service unavailable.\n\n{data["sourceRows"]} valid source rows grouped by {data["groupingColumn"]}.\n{data["column"]}: mean {data["mean"]:,.2f}, median {data["median"]:,.2f}, minimum {data["min"]:,.2f}, maximum {data["max"]:,.2f}.\nPopulation standard deviation: {data["stddev"]:,.2f}.\n\nThese statistics do not establish causes or predict future results.', 'warning': answer.get('error')}
-
-PILOT = [{'question': 'What is 17 multiplied by 23?', 'expected': '391'}, {'question': 'What is the capital of Japan?', 'expected': 'Tokyo'}, {'question': 'How many sides does a triangle have?', 'expected': '3'}, {'question': 'Return the larger number: 9 or 12.', 'expected': '12'}, {'question': 'What is 144 divided by 12?', 'expected': '12'}]
-
-@app.get('/api/research')
-async def research(context=Depends(workspace)):
-    db, owner = context
-    return json_response({'metrics': await db.model_metrics.find({}).sort('attempts', -1).limit(30).to_list(length=30), 'experiments': await db.experiments.find({'owner': owner}, {'owner': 0}).sort('at', -1).limit(50).to_list(length=50), 'dataset': PILOT, 'method': 'Pilot normalized exact-answer match. Fixed models use majority normalized output with deterministic first-model tie breaking. Completion success is not factual accuracy.'})
-
-@app.post('/api/research/evaluate')
-async def evaluate(request: Request, context=Depends(workspace)):
-    db, owner = context
-    data = await body(request)
-    question = text(data.get('question'), 2000, 'Provide a bounded question and expected answer.')
-    expected = text(data.get('expected'), 500, 'Provide a bounded expected answer.', required=False)
-    single, fixed = data.get('single', 'groq'), data.get('fixed', ['groq', 'cloudflare', 'google'])
-    available = {p['id'] for p in await providers.model_catalog()}
-    if not isinstance(single, str) or single not in available or not isinstance(fixed, list) or not 1 <= len(fixed) <= 3 or any(not isinstance(p, str) or p not in available for p in fixed) or len(set(fixed)) != len(fixed):
-        fail(400, 'Select valid baseline models.')
-    await limit(db, owner, len(fixed) + 3)
-    prompt = [{'role': 'user', 'content': 'Return only the final short answer, without explanation or punctuation.\n' + mask(question)}]
-    started = time.monotonic()
-    baseline, group, adaptive = await asyncio.gather(providers.generate(single, prompt, 128), asyncio.gather(*(providers.generate(p, prompt, 128) for p in fixed)), providers.chat('adaptive', prompt))
-    normalize = lambda value: re.sub(r'\s+', ' ', re.sub(r'[.,!?]', '', str(value).lower())).strip()
-    successful = [r for r in group if r['ok']]
-    votes = {}
-    for result in successful:
-        key = normalize(result['text'])
-        votes[key] = votes.get(key, 0) + 1
-    winner = max(votes, key=votes.get) if votes else None
-    chosen = next((r for r in successful if normalize(r['text']) == winner), None)
-    fixed_result = {**chosen, 'latencyMs': max(r.get('latencyMs', 0) for r in group), 'tokens': sum(r.get('tokens') or 0 for r in group), 'estimatedCostUSD': sum(r['estimatedCostUSD'] for r in group) if all(r.get('estimatedCostUSD') is not None for r in group) else None} if chosen else {'ok': False, 'error': 'All fixed models failed.'}
-    def score(result):
-        return {'ok': result['ok'], 'text': result.get('text', ''), 'correct': bool(result['ok'] and normalize(result.get('text', '')) == normalize(expected)), 'latencyMs': result.get('latencyMs', 0), 'tokens': result.get('tokens') or 0, 'estimatedCostUSD': result.get('estimatedCostUSD'), 'error': result.get('error')}
-    experiment = {'_id': str(uuid.uuid4()), 'owner': owner, 'question': mask(question), 'expected': expected, 'strategies': {'single': score(baseline), 'fixed': score(fixed_result), 'adaptive': score(adaptive)}, 'fixedModels': fixed, 'singleModel': single, 'fixedOutputs': group, 'elapsedMs': round((time.monotonic() - started) * 1000), 'at': now()}
-    await db.experiments.insert_one(experiment)
-    return json_response({k: v for k, v in experiment.items() if k != 'owner'})
-
-@app.post('/api/research/survey')
-async def survey(request: Request, context=Depends(workspace)):
-    db, owner = context
-    answers = (await body(request)).get('answers')
-    if not isinstance(answers, list) or len(answers) != 10 or any(type(v) is not int or not 1 <= v <= 5 for v in answers):
-        fail(400, 'Answer all 10 survey questions from 1 to 5.')
-    score = sum(v - 1 if i % 2 == 0 else 5 - v for i, v in enumerate(answers)) * 2.5
-    await db.surveys.insert_one({'owner': owner, 'answers': answers, 'score': score, 'at': now()})
-    return {'score': score, 'notice': 'SUS score is on a 0–100 scale, not a percentage. One respondent is not a usability study.'}
 
 @app.get('/api/environments', operation_id='environment_status')
 @app.post('/api/environments', operation_id='environment_action')

@@ -53,7 +53,9 @@ def test_fastapi_schema_lists_the_actual_application_endpoints():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://testserver') as client:
             response = await client.get('/api/openapi.json')
             assert response.status_code == 200
-            for route in ['/api/chat', '/api/compare', '/api/documents', '/api/scenes', '/api/environments', '/api/research/evaluate']:
+            for route in ['/api/chat', '/api/compare', '/api/documents', '/api/environments']:
                 assert route in response.json()['paths']
+            assert '/api/scenes' not in response.json()['paths']
+            assert not any(path.startswith('/api/research') for path in response.json()['paths'])
             assert response.headers['x-prismai-backend'] == 'FastAPI'
     asyncio.run(check())

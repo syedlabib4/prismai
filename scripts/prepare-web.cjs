@@ -10,7 +10,7 @@ fs.writeFileSync(
     .map((name) => fs.readFileSync(path.join(root, "dist", name), "utf8"))
     .join("\n") +
     "\n" +
-    fs.readFileSync(path.join(web, "components/react.css"), "utf8"),
+    fs.readFileSync(path.join(web, "components/react.css"), "utf8") + String.fromCharCode(10) + fs.readFileSync(path.join(web, "components/workspace.css"), "utf8"),
 );
 fs.mkdirSync(path.join(web, "lib"), { recursive: true });
 const chart = fs
@@ -29,7 +29,7 @@ fs.writeFileSync(
     )
     .replace("'./vendor/VRButton.js'", "'three/addons/webxr/VRButton.js'"),
 );
-for (const name of ["favicon.svg", "favicon-32.png", "apple-touch-icon.png"])
+for (const name of ["favicon.svg", "favicon-32.png", "apple-touch-icon.png", "prism-cinematic.png"])
   fs.copyFileSync(
     path.join(root, "dist", name),
     path.join(web, "public", name),

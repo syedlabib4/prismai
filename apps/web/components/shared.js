@@ -224,7 +224,7 @@ export function VoiceControls({ onCommand }) {
           onKeyDown={(e) => {
             if (e.key === "Enter") apply();
           }}
-          placeholder="line chart banao / cube ka rang laal karo"
+          placeholder="line chart banao / data analyze karo"
           aria-label="Command"
         />
         <button id="run-command" onClick={() => apply()}>
