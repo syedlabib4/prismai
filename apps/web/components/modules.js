@@ -19,6 +19,7 @@ export function Comparison({
   actionRef,
   onBusyChange,
   embedded = false,
+  onChoose,
 } = {}) {
   const ctx = useApp(),
     [localQuestion, setQuestion] = useState(""),
@@ -27,9 +28,23 @@ export function Comparison({
     [open, setOpen] = useState(!ctx.comparison.length),
     [state, setState] = useState(""),
     [conflicts, setConflicts] = useState(null),
+    [chosen, setChosen] = useState(null),
+    [asked, setAsked] = useState(""),
+    pickerRef = useRef(null),
     task = useTask(),
     conflictTask = useTask();
   const question = composerQuestion ?? localQuestion;
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener("prism-choose-models", show);
+    return () => window.removeEventListener("prism-choose-models", show);
+  }, []);
+  useEffect(() => {
+    if (!embedded) return;
+    const dialog = pickerRef.current;
+    if (open && dialog && !dialog.open) dialog.showModal();
+    if (!open && dialog?.open) dialog.close();
+  }, [open, embedded]);
   useEffect(() => {
     onBusyChange?.(task.busy);
   }, [task.busy, onBusyChange]);
@@ -49,6 +64,8 @@ export function Comparison({
       return;
     }
     setOpen(false);
+    setAsked(mask(question));
+    setChosen(null);
     ctx.setComparison([]);
     setConflicts(null);
     await task.run(async () => {
@@ -72,15 +89,15 @@ export function Comparison({
   }
   return (
     <>
-      <Heading title="Compare the models you choose.">
+      {!embedded && <Heading title="Compare the models you choose.">
         Live model outputs, measured latency, source-based review, and conflict
         analysis.
-      </Heading>
-      <Notice>
+      </Heading>}
+      {!embedded && <Notice>
         Catalog presence does not guarantee inference availability or quota.
         Each selected model receives your masked question. Comparisons run in
         batches of five.
-      </Notice>
+      </Notice>}
       <label className="field" hidden={embedded}>
         Question
         <textarea
@@ -90,10 +107,12 @@ export function Comparison({
           onChange={(e) => setQuestion(e.target.value)}
         />
       </label>
+      {embedded && <button className="compare-selection" onClick={() => setOpen(true)} disabled={task.busy}>{selected.length} models selected · Change models</button>}
+      <dialog ref={pickerRef} className="compare-dialog" onCancel={() => setOpen(false)} aria-label="Choose models to compare">
+        <div className="section-heading"><div><h2>Choose your perspectives</h2><p className="muted">Select the models you want to compare.</p></div><button onClick={() => setOpen(false)} aria-label="Close model selection">✕</button></div>
       <details
         className="model-picker"
-        open={open}
-        onToggle={(e) => setOpen(e.currentTarget.open)}
+        open
       >
         <summary>{selected.length} models selected · Change selection</summary>
         <div className="section-heading">
@@ -144,6 +163,9 @@ export function Comparison({
             ))}
         </div>
       </details>
+      <div className="compare-dialog-footer"><span>{selected.length} selected</span><button className="primary" disabled={!selected.length} onClick={() => setOpen(false)}>Use selected models</button></div>
+      </dialog>
+      {!embedded && <button onClick={() => { setOpen(true); pickerRef.current?.showModal(); }}>Choose models · {selected.length} selected</button>}
       <button
         id="run-compare"
         ref={actionRef}
@@ -158,10 +180,12 @@ export function Comparison({
         {task.error || state}
       </p>
       <div id="comparison">
-        <div className="cols">
+        {asked && <div className="bubble user">{asked}</div>}
+        <div className="comparison-cards">
           {ctx.comparison.map((result, i) => (
             <article
-              className="panel"
+              className="panel comparison-card"
+              data-chosen={chosen === i}
               key={result.selection || result.provider + i}
             >
               <span className="badge">
@@ -182,6 +206,7 @@ export function Comparison({
               {result.ok && (
                 <div className="result-actions">
                   <CopyButton text={result.text} />
+                  <button className="primary" aria-pressed={chosen === i} onClick={() => { setChosen(i); onChoose?.({question: asked, ...result}); }}>{chosen === i ? "Selected response ✓" : "Use this response"}</button>
                   <button
                     onClick={() => {
                       ctx.setReview({ answer: result.text, evidence: "" });
@@ -196,7 +221,7 @@ export function Comparison({
           ))}
         </div>
       </div>
-      <section className="panel" style={{ marginTop: 20 }}>
+      {!embedded && <section className="panel" style={{ marginTop: 20 }}>
         <h3>Conflicting claims</h3>
         <p className="muted">
           Review up to five successful responses for direct contradictions.
@@ -243,7 +268,7 @@ export function Comparison({
             )}
           </div>
         )}
-      </section>
+      </section>}
     </>
   );
 }
@@ -266,9 +291,22 @@ export function Knowledge({
     [query, setQuery] = useState(""),
     [hits, setHits] = useState(null),
     [uploadState, setUploadState] = useState(""),
+    [sourcesOpen, setSourcesOpen] = useState(true),
+    sourcesRef = useRef(null),
     task = useTask(),
     uploadTask = useTask();
   const question = composerQuestion ?? localQuestion;
+  const SourceContainer = embedded ? "dialog" : "div";
+  useEffect(() => {
+    if (!embedded) return;
+    if (sourcesOpen && sourcesRef.current && !sourcesRef.current.open) sourcesRef.current.showModal();
+    if (!sourcesOpen && sourcesRef.current?.open) sourcesRef.current.close();
+  }, [sourcesOpen, embedded]);
+  useEffect(() => {
+    const show = () => setSourcesOpen(true);
+    window.addEventListener("prism-choose-documents", show);
+    return () => window.removeEventListener("prism-choose-documents", show);
+  }, []);
   useEffect(() => {
     onBusyChange?.(task.busy || uploadTask.busy);
   }, [task.busy, uploadTask.busy, onBusyChange]);
@@ -308,6 +346,9 @@ export function Knowledge({
         PDF, DOCX, text, and Markdown ingestion with source excerpts and
         optional semantic indexing.
       </Heading>
+      {embedded && <button className="compare-selection" onClick={() => setSourcesOpen(true)}>{selected.length || ctx.docs.length} documents · Manage attachments</button>}
+      <SourceContainer ref={sourcesRef} className={embedded ? "compare-dialog document-dialog" : ""} onCancel={() => setSourcesOpen(false)} aria-label="Document attachments">
+      {embedded && <div className="section-heading"><h2>Your documents</h2><button onClick={() => setSourcesOpen(false)} aria-label="Close document selection">✕</button></div>}
       <section className="panel">
         <h3>Add approved sources</h3>
         <p className="muted">
@@ -445,6 +486,10 @@ export function Knowledge({
           I approve sending the question and retrieved masked excerpts to the
           selected AI provider.
         </label>
+      </section>
+      {embedded && <div className="compare-dialog-footer"><span>Choose documents, then ask in chat.</span><button className="primary" disabled={!ctx.docs.length || !qaConsent || uploadTask.busy} onClick={() => setSourcesOpen(false)}>Use documents</button></div>}
+      </SourceContainer>
+      <section className="document-results">
         <button
           className="primary"
           id="ask-docs"
@@ -502,7 +547,7 @@ export function Knowledge({
           </div>
         )}
       </section>
-      <section className="panel">
+      <section className="panel" hidden={embedded}>
         <h3>Exact keyword search</h3>
         <label className="field">
           Search term

@@ -13,6 +13,56 @@ import {
 } from "lucide-react";
 import { api, useApp, useTask, Heading, Notice, download } from "./shared";
 
+export function CreativeStudio({initialTab = "image"} = {}) {
+  const ctx = useApp(), task = useTask();
+  const [tab, setTab] = useState(initialTab), [prompt, setPrompt] = useState(""),
+    [count, setCount] = useState(1), [ratio, setRatio] = useState("1:1"),
+    [results, setResults] = useState([]), [videoSource, setVideoSource] = useState(""),
+    [videoBusy, setVideoBusy] = useState(false), [progress, setProgress] = useState("");
+  async function cropImage(imageId, targetRatio) {
+    const response = await fetch("/api/images/" + imageId, {credentials:"same-origin"});
+    if (!response.ok) throw Error("Could not load the generated image. Please retry.");
+    const bitmap = await createImageBitmap(await response.blob());
+    const [w,h] = targetRatio.split(":").map(Number), aspect = w/h;
+    const width = Math.min(bitmap.width, bitmap.height * aspect), height = width/aspect;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width); canvas.height = Math.round(height);
+    canvas.getContext("2d").drawImage(bitmap,(bitmap.width-width)/2,(bitmap.height-height)/2,width,height,0,0,canvas.width,canvas.height);
+    bitmap.close(); return canvas.toDataURL("image/png");
+  }
+  return <div className="studio-page creative-studio">
+    <div className="creative-heading"><div><span className="creative-eyebrow">PRISMAI / CREATE</span><h1>Creative Studio</h1><p>From the first idea to the final frame.</p></div><div className="creative-tabs" aria-label="Creation type">
+      <button disabled={task.busy || videoBusy} aria-pressed={tab === "image"} onClick={() => setTab("image")}><ImageIcon size={18}/> Image</button>
+      <button disabled={task.busy || videoBusy} aria-pressed={tab === "video"} onClick={() => setTab("video")}><Film size={18}/> Video</button>
+    </div></div>
+    <div hidden={tab !== "image"} className="creative-image-layout">
+      <form className="panel creative-controls" onSubmit={event => {event.preventDefault(); task.run(async()=>{
+        const requestedRatio = ratio;
+        for(let index=0;index<count;index++) {
+          setProgress(`Creating image ${index+1} of ${count}…`);
+          const result = await api("chat", {mode:"image",provider:"adaptive",messages:[{role:"user",text:prompt}],masking:true});
+          const preview = await cropImage(result.imageId, requestedRatio);
+          setResults(current => [{id:result.imageId,preview,prompt,ratio:requestedRatio},...current]);
+        }
+        setProgress("");
+      });}}>
+        <label className="field">Your image<textarea rows={6} required maxLength={2048} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="A glass perfume bottle on dark stone, soft blue rim lighting, editorial product photography…"/></label>
+        <label className="field">Model<select aria-label="Image model"><option>FLUX.1 Schnell · Cloudflare</option></select></label>
+        <fieldset disabled={task.busy}><legend>Output shape</legend><div className="creative-segments">{["16:9","4:3","1:1","3:4","9:16"].map(value=><button key={value} type="button" aria-pressed={ratio===value} onClick={()=>setRatio(value)}>{value}</button>)}</div></fieldset>
+        <p className="tiny">Shapes use a centered crop of the generated image. The original is saved in your Library.</p>
+        <fieldset disabled={task.busy}><legend>Images per request</legend><div className="creative-segments">{[1,2,3,4].map(value=><button type="button" key={value} aria-pressed={count===value} onClick={()=>setCount(value)}>×{value}</button>)}</div></fieldset>
+        <button className="primary" disabled={!ctx.ready || task.busy || !prompt.trim()}>{task.busy ? progress : `Generate ${count === 1 ? "image" : count+" images"}`}</button>
+        <Notice>{task.error}</Notice><p className="tiny">Each image uses a separate generation request.</p>
+      </form>
+      <section className="creative-gallery" aria-label="Generated images" aria-live="polite">
+        {!results.length && <div className="creative-empty"><ImageIcon size={44}/><h2>Make something worth a second look.</h2><p>Describe your subject, lighting and style. Your images will appear here.</p><span>FLUX.1 Schnell · Image generation</span></div>}
+        {results.map((result,index)=><article className="panel creative-result" key={result.id+index}><img src={result.preview} alt={result.prompt}/><div className="creative-result-info"><span>{result.ratio} · FLUX.1 Schnell</span><p>{result.prompt}</p><div className="result-actions"><a className="secondary" href={result.preview} download="prismai-image.png"><Download size={15}/> Download</a><button disabled={videoBusy} onClick={()=>{setVideoSource(result.preview);setTab("video");}}><Film size={15}/> Animate image</button></div></div></article>)}
+      </section>
+    </div>
+    <div hidden={tab !== "video"}><VideoStudio initialSource={videoSource} onBusyChange={setVideoBusy}/></div>
+  </div>;
+}
+
 function safeWebsite(source) {
   const clean = DOMPurify.sanitize(source, {
     WHOLE_DOCUMENT: true,
@@ -130,13 +180,16 @@ export function WebsiteBuilder() {
   );
 }
 
-export function VideoStudio() {
+export function VideoStudio({initialSource = "", onBusyChange} = {}) {
   const [source, setSource] = useState(""),
     [seconds, setSeconds] = useState(6),
     [motion, setMotion] = useState("zoom"),
     [busy, setBusy] = useState(false),
     [result, setResult] = useState(""),
     [error, setError] = useState("");
+  const [ratio, setRatio] = useState("16:9"), [resolution, setResolution] = useState(720);
+  useEffect(() => { if(initialSource) {setSource(initialSource);setResult("");} }, [initialSource]);
+  useEffect(() => {onBusyChange?.(busy);}, [busy,onBusyChange]);
   const canvas = useRef(null),
     frame = useRef(0),
     recorder = useRef(null),
@@ -173,8 +226,8 @@ export function VideoStudio() {
       await image.decode();
       const node = canvas.current,
         context = node.getContext("2d");
-      node.width = 1280;
-      node.height = 720;
+      node.width = ratio === "16:9" ? Math.round(resolution * 16 / 9) : resolution;
+      node.height = ratio === "16:9" ? resolution : Math.round(resolution * 16 / 9);
       const stream = node.captureStream(30);
       const mime = [
         "video/webm;codecs=vp9",
@@ -243,6 +296,10 @@ export function VideoStudio() {
       </Heading>
       <div className="website-layout">
         <section className="panel">
+          <label className="field">Renderer<select aria-label="Video renderer" disabled={busy}><option>Prism Motion · Image animation</option></select></label>
+          <p className="tiny">Animate a still image with camera motion. AI text-to-video models are not connected.</p>
+          <fieldset disabled={busy}><legend>Aspect ratio</legend><div className="creative-segments">{["16:9","9:16"].map(value=><button key={value} aria-pressed={ratio===value} onClick={()=>setRatio(value)}>{value}</button>)}</div></fieldset>
+          <label className="field">Short-edge resolution<select value={resolution} disabled={busy} onChange={e=>setResolution(Number(e.target.value))}><option value={360}>360 pixels</option><option value={720}>720 pixels</option></select></label>
           <label className="field">
             Starting image
             <input
@@ -298,7 +355,7 @@ export function VideoStudio() {
           </button>
           <Notice>{error}</Notice>
           <p className="muted">
-            Exports a silent 16:9 WebM clip. Keep this tab open until recording
+            Exports a silent WebM clip. Keep this tab open until recording
             finishes.
           </p>
           {result && (
@@ -437,10 +494,10 @@ export function Library() {
   return (
     <div className="studio-page">
       <Heading title={ctx.libraryProject?.name || "Library"}>
-        Your saved documents, generated images, and website designs.
+        Your saved documents, images, presentations, and website designs.
       </Heading>
       <div className="library-filters">
-        {["all", "document", "image", "website"].map((kind) => (
+        {["all", "document", "image", "website", "slides"].map((kind) => (
           <button
             key={kind}
             aria-pressed={filter === kind}
@@ -448,7 +505,7 @@ export function Library() {
           >
             {kind === "all"
               ? "All items"
-              : kind === "website"
+              : kind === "slides" ? "Presentations" : kind === "website"
                 ? "Websites"
                 : kind === "image"
                   ? "Images"
@@ -480,7 +537,7 @@ export function Library() {
             <span className="library-kind">{item.kind}</span>
             <h3>{item.name}</h3>
             <div className="result-actions">
-              {item.kind === "document" ? (
+              {item.kind === "slides" ? <button onClick={()=>{ctx.setSlideAssetId(item.id);ctx.navigate("slides");}}>Open presentation</button> : item.kind === "document" ? (
                 <button onClick={() => ctx.navigate("knowledge")}>
                   Ask document
                 </button>

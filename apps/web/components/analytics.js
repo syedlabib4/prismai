@@ -99,7 +99,7 @@ export default function Analytics({
   embedded = false,
 } = {}) {
   const ctx = useApp(),
-    [data, setData] = useState(ctx.analysis?.data || sample),
+    [data, setData] = useState(ctx.analysis?.data || (embedded ? {name:"", headers:[], rows:[]} : sample)),
     [settings, setSettings] = useState(
       ctx.analysis?.settings || {
         ...engine.defaults(engine.profile(sample.headers, sample.rows)),
@@ -116,9 +116,22 @@ export default function Analytics({
     [insights, setInsights] = useState(""),
     [sheets, setSheets] = useState([]),
     [sheet, setSheet] = useState(0),
+    [expanded, setExpanded] = useState(false),
+    dashboardRef = useRef(null),
     task = useTask(),
     chartRef = useRef(null),
     revision = useRef(0);
+  const Dashboard = embedded ? "dialog" : "div";
+  useEffect(() => {
+    if (!embedded) return;
+    if (expanded && dashboardRef.current && !dashboardRef.current.open) dashboardRef.current.showModal();
+    if (!expanded && dashboardRef.current?.open) dashboardRef.current.close();
+  }, [expanded, embedded]);
+  useEffect(() => {
+    const show = () => setExpanded(true);
+    window.addEventListener("prism-choose-data", show);
+    return () => window.removeEventListener("prism-choose-data", show);
+  }, []);
   const profiles = useMemo(
     () =>
       engine.profile(data.headers, data.rows).map((c) => ({
@@ -493,6 +506,12 @@ export default function Analytics({
           Apply data command
         </button>
       )}
+      {embedded && <section className="panel analysis-chat-card">
+        <div className="section-heading"><h3>{data.rows.length ? title : "Analyze a dataset"}</h3><button onClick={() => setExpanded(true)}>{data.rows.length ? "Expand analysis" : "Upload dataset"}</button></div>
+        {data.rows.length ? <><p>{data.name} · {data.rows.length} rows · {groups.length} groups</p><div className="analysis-mini-chart" dangerouslySetInnerHTML={{__html:markup}} /><p>{groups.length > 12 ? "Showing the first 12 groups. Expand to explore all results." : "All groups shown."} {summary && `Median ${number(summary.median)} · Minimum ${number(summary.min)} · Maximum ${number(summary.max)}`}</p><Rich text={insights} /><p role="status">{message}</p></> : <p className="muted">Attach a CSV, TSV, JSON or Excel file. Your chart and findings will appear here.</p>}
+      </section>}
+      <Dashboard ref={dashboardRef} className={embedded ? "compare-dialog analysis-dialog" : ""} onCancel={() => setExpanded(false)} aria-label="Dataset analysis">
+      {embedded && <div className="section-heading"><h2>Explore your dataset</h2><button onClick={() => setExpanded(false)} aria-label="Close analysis">✕</button></div>}
       <Heading title="Understand your data.">
         Choose what to compare, inspect data quality, and explore every result.
       </Heading>
@@ -875,6 +894,8 @@ export default function Analytics({
         </div>
       </section>
       <VoiceControls onCommand={applyCommand} />
+      {embedded && <div className="analysis-dialog-footer"><button className="primary" disabled={!data.rows.length} onClick={() => setExpanded(false)}>Show in chat</button></div>}
+      </Dashboard>
     </>
   );
 }

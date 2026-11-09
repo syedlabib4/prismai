@@ -22,6 +22,7 @@ import {
   Files,
   Pencil,
   Mic,
+  Presentation,
   Settings,
   CircleHelp,
   LogOut,
@@ -38,19 +39,22 @@ import {
   useTask,
 } from "./shared";
 import { Comparison, Knowledge, Verification, Environments } from "./modules";
+import SlideBuilder from "./SlideBuilder";
 import Analytics from "./analytics";
 import mask from "../../../dist/privacy.js";
 import {
   WebsiteBuilder,
   VideoStudio,
+  CreativeStudio,
   Projects,
   Library as SavedLibrary,
 } from "./Studios";
 const routes = [
   ["workspace", "Chat", MessageSquare],
   ["compare", "Model comparison", ArrowLeftRight],
-  ["images", "Image Studio", ImageIcon],
+  ["images", "Creative Studio", Sparkles],
   ["videos", "Video Studio", Film],
+  ["slides", "AI Slides", Presentation],
   ["websites", "Website Builder", Globe],
   ["projects", "Projects", Folder],
   ["library", "Library", Files],
@@ -82,11 +86,17 @@ export default function Workspace() {
     [comparison, setComparison] = useState([]),
     [review, setReview] = useState(null),
     [analysis, setAnalysis] = useState(null),
+    [slideAssetId, setSlideAssetId] = useState(null),
     [toast, setToast] = useState("");
   const mainRef = useRef(null),
     toastTimer = useRef(null),
     asideRef = useRef(null),
     connectionRequest = useRef(null);
+  const accountIdentity = useRef(undefined);
+  const chatWork = useRef(new Map());
+  useEffect(() => {
+    chatWork.current.set(conversationId || "draft", {analysis, comparison});
+  }, [conversationId, analysis, comparison]);
   const notify = useCallback((message) => {
     setToast(message);
     clearTimeout(toastTimer.current);
@@ -98,6 +108,15 @@ export default function Workspace() {
       api("conversations"),
       api("documents"),
     ]);
+    const identity = account.user?.id || account.user?._id || account.user?.email || "guest";
+    if (accountIdentity.current !== undefined && accountIdentity.current !== identity) {
+      chatWork.current.clear();
+      setAnalysis(null); setComparison([]); setReview(null); setMessages([]);
+      setConversationId(null); setLibraryProject(null);
+      setSlideAssetId(null);
+      setChatVersion(value => value + 1);
+    }
+    accountIdentity.current = identity;
     setUser(account.user);
     setHistory(conversations.conversations);
     setDocs(documents.documents);
@@ -235,6 +254,8 @@ export default function Workspace() {
     if (chatBusy) return;
     setMessages([]);
     setConversationId(null);
+    setAnalysis(null); setComparison([]); setReview(null);
+    chatWork.current.delete("draft");
     setChatVersion((value) => value + 1);
     navigate("workspace");
   }
@@ -269,11 +290,14 @@ export default function Workspace() {
     setReview,
     analysis,
     setAnalysis,
+    slideAssetId,
+    setSlideAssetId,
   };
   const views = {
     workspace: <Home key={chatVersion} />,
-    images: <Home initialMode="image" key={"images-" + chatVersion} />,
-    videos: <VideoStudio />,
+    images: <CreativeStudio key={user?.id || user?._id || user?.email || "guest"} />,
+    videos: <CreativeStudio initialTab="video" />,
+    slides: <SlideBuilder key={user?.id || user?._id || user?.email || "guest"} />,
     websites: <WebsiteBuilder />,
     projects: <Projects />,
     library: <SavedLibrary />,
@@ -316,7 +340,7 @@ export default function Workspace() {
           {routes
             .filter(
               ([id]) =>
-                !["verification", "compare", "knowledge", "analytics"].includes(
+                !["verification", "compare", "knowledge", "analytics", "videos"].includes(
                   id,
                 ),
             )
@@ -343,6 +367,10 @@ export default function Workspace() {
                 <button
                   disabled={chatBusy}
                   onClick={() => {
+                    const work = chatWork.current.get(item.id);
+                    setAnalysis(work?.analysis || null);
+                    setComparison(work?.comparison || []);
+                    setReview(null);
                     setChatVersion((value) => value + 1);
                     setMessages(item.messages || []);
                     setConversationId(item.id);
@@ -548,6 +576,7 @@ function Home({ initialMode = "auto" } = {}) {
     [model, setModel] = useState("adaptive"),
     [mode, setMode] = useState(initialMode),
     [workflowBusy, setWorkflowBusy] = useState(false);
+  const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const scrollRef = useRef(null);
   const actionRef = useRef(null),
     uploadRef = useRef(null),
@@ -665,6 +694,8 @@ function Home({ initialMode = "auto" } = {}) {
   };
   function changeMode(value) {
     if (busy) return;
+    if (value === "compare" && mode === "compare") window.dispatchEvent(new Event("prism-choose-models"));
+    if (value === "data") setTimeout(() => window.dispatchEvent(new Event("prism-choose-data")), 0);
     setMode(value);
     if (value === "text" && model === "adaptive")
       setModel(ctx.models.find((item) => item.configured)?.id || "adaptive");
@@ -802,6 +833,13 @@ function Home({ initialMode = "auto" } = {}) {
                 composerQuestion={prompt}
                 actionRef={actionRef}
                 onBusyChange={setWorkflowBusy}
+                onChoose={(result) => {
+                  ctx.setMessages([...ctx.messages, {role: "user", text: result.question}, {role: "assistant", text: result.text, provider: result.provider, model: result.model}]);
+                  setPrompt("");
+                  setModel(result.selection || "adaptive");
+                  setMode("text");
+                  ctx.notify("Response selected. Continue the conversation with this model.");
+                }}
               />
             )}
             {mode === "documents" && (
@@ -901,10 +939,18 @@ function Home({ initialMode = "auto" } = {}) {
               aria-label="Upload file"
               title="Upload document or dataset"
               disabled={busy}
-              onClick={() => fileChooser.current.click()}
+              aria-expanded={attachmentsOpen}
+              onClick={() => setAttachmentsOpen(!attachmentsOpen)}
             >
               <Plus size={19} />
             </button>
+            {attachmentsOpen && <AppDialog title="Add to your chat" onClose={() => setAttachmentsOpen(false)}>
+              <div className="attachment-options">
+                <button onClick={() => { setAttachmentsOpen(false); setMode("documents"); window.dispatchEvent(new Event("prism-choose-documents")); }}><Library size={20} /><span>Documents<small>Upload a PDF, Word or text file, or use a saved source.</small></span></button>
+                <button onClick={() => { setAttachmentsOpen(false); fileChooser.current.click(); }}><Plus size={20} /><span>Upload a file<small>Attach a document or dataset to analyze.</small></span></button>
+                <button onClick={() => { setAttachmentsOpen(false); changeMode("image"); }}><ImageIcon size={20} /><span>Create an image<small>Describe an image for PrismAI to generate.</small></span></button>
+              </div>
+            </AppDialog>}
             <button
               type="button"
               className={"composer-mic" + (listening ? " listening" : "")}
@@ -928,7 +974,7 @@ function Home({ initialMode = "auto" } = {}) {
           </div>
         </form>
         <div className="task-toolbar" aria-label="Choose a task">
-          {tasks.map(([value, label, description, Icon]) => (
+          {tasks.filter(([value]) => !["documents", "image"].includes(value)).map(([value, label, description, Icon]) => (
             <button
               type="button"
               key={value}

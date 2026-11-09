@@ -23,6 +23,7 @@ import knowledge
 import providers
 import review
 import images
+import slides
 
 @asynccontextmanager
 async def lifespan(app):
@@ -207,7 +208,7 @@ async def add_project_item(project_id: str, request: Request, context=Depends(wo
     db, owner = context
     data = await body(request)
     kind, item_id = data.get('kind'), data.get('id')
-    collections = {'document': db.documents, 'image': db.images, 'website': db.assets}
+    collections = {'document': db.documents, 'image': db.images, 'website': db.assets, 'slides': db.assets}
     if kind not in collections or not isinstance(item_id, str):
         fail(400, 'Choose a saved library item.')
     if not await collections[kind].find_one({'_id': item_id, 'owner': owner}, {'_id': 1}):
@@ -222,10 +223,10 @@ async def library(project: str = '', context=Depends(workspace)):
     db, owner = context
     documents = await db.documents.find({'owner': owner}, {'name': 1, 'createdAt': 1}).sort('createdAt', -1).limit(50).to_list(length=50)
     images_list = await db.images.find({'owner': owner}, {'imageAlt': 1, 'createdAt': 1}).sort('createdAt', -1).limit(50).to_list(length=50)
-    websites = await db.assets.find({'owner': owner, 'kind': 'website'}, {'name': 1, 'createdAt': 1}).sort('createdAt', -1).limit(50).to_list(length=50)
+    websites = await db.assets.find({'owner': owner, 'kind': {'$in': ['website', 'slides']}}, {'name': 1, 'createdAt': 1, 'kind': 1}).sort('createdAt', -1).limit(50).to_list(length=50)
     items = ([{'id': d['_id'], 'kind': 'document', 'name': mask(d.get('name', 'Document')), 'createdAt': d.get('createdAt')} for d in documents]
         + [{'id': d['_id'], 'kind': 'image', 'name': mask(d.get('imageAlt', 'Generated image')), 'createdAt': d.get('createdAt')} for d in images_list]
-        + [{'id': d['_id'], 'kind': 'website', 'name': mask(d.get('name', 'Website')), 'createdAt': d.get('createdAt')} for d in websites])
+        + [{'id': d['_id'], 'kind': d.get('kind', 'website'), 'name': mask(d.get('name', 'Saved item')), 'createdAt': d.get('createdAt')} for d in websites])
     if project:
         record = await db.projects.find_one({'_id': project, 'owner': owner})
         if not record:
@@ -241,6 +242,49 @@ async def get_asset(asset_id: str, context=Depends(workspace)):
     if not item:
         fail(404, 'Saved item not found.')
     return json_response({'asset': item})
+
+@app.post('/api/slides/generate')
+async def generate_slides(request: Request, context=Depends(workspace)):
+    db, owner = context
+    data = await body(request)
+    count = data.get('count', 6)
+    if type(count) is not int or not 3 <= count <= 15:
+        fail(400, 'Choose 3–15 slides.')
+    brief = text(data.get('brief'), 6000, 'Enter a presentation brief under 6,000 characters.')
+    audience = text(data.get('audience', 'General audience'), 200, 'Enter an audience under 200 characters.')
+    tone = data.get('tone', 'Professional')
+    if tone not in ['Professional', 'Persuasive', 'Educational', 'Concise']:
+        fail(400, 'Choose a supported tone.')
+    await limit(db, owner, 2)
+    deck = await slides.generate(brief, audience, tone, count, data.get('provider', 'adaptive'))
+    return json_response({'deck': deck})
+
+@app.post('/api/slides/rewrite')
+async def rewrite_slide(request: Request, context=Depends(workspace)):
+    db, owner = context
+    data = await body(request)
+    original = slides.clean_deck({'slides':[data.get('slide')]})['slides'][0]
+    brief = text(data.get('instruction'), 2000, 'Describe the rewrite in under 2,000 characters.')
+    await limit(db, owner)
+    deck = await slides.generate(brief, 'Presentation audience', 'Professional', 1, data.get('provider', 'adaptive'), original)
+    return json_response({'slide':deck['slides'][0]})
+
+@app.post('/api/slides/save')
+async def save_slides(request: Request, context=Depends(workspace)):
+    db, owner = context
+    data = await body(request)
+    deck = slides.clean_deck(data.get('deck'))
+    asset_id = data.get('id')
+    if asset_id:
+        result = await db.assets.update_one({'_id':asset_id, 'owner':owner, 'kind':'slides'}, {'$set':{'deck':deck, 'name':deck['title'], 'updatedAt':now()}})
+        if not result.matched_count:
+            fail(404, 'Presentation not found.')
+    else:
+        if await db.assets.count_documents({'owner':owner, 'kind':'slides'}) >= 50:
+            fail(409, 'Your presentation library is full.')
+        asset_id = str(uuid.uuid4())
+        await db.assets.insert_one({'_id':asset_id, 'owner':owner, 'kind':'slides', 'name':deck['title'], 'deck':deck, 'createdAt':now()})
+    return {'id':asset_id}
 
 @app.post('/api/websites')
 async def generate_website(request: Request, context=Depends(workspace)):
