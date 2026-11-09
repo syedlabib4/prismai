@@ -7,7 +7,12 @@ services:
       OS_GATEWAY_TOKEN: ${OS_GATEWAY_TOKEN:?Set a random token of at least 32 characters}
       PUBLIC_ORIGIN: https://${DESKTOP_HOST:?Set a desktop hostname}
       GATEWAY_CONTAINER: prism-os-gateway
-      MAX_SESSIONS: 2
+      MAX_SESSIONS: ${MAX_SESSIONS:-1}
+      UBUNTU_IMAGE: ${UBUNTU_IMAGE:-lscr.io/linuxserver/webtop:ubuntu-xfce}
+      ALPINE_IMAGE: ${ALPINE_IMAGE:-lscr.io/linuxserver/webtop:latest}
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "2"}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - gateway-state:/state
@@ -15,6 +20,9 @@ services:
   proxy:
     image: caddy:2
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "2"}
     environment:
       DESKTOP_HOST: ${DESKTOP_HOST}
     ports: ["80:80", "443:443"]

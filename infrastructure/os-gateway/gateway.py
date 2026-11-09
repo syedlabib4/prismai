@@ -26,7 +26,7 @@ TOKEN = os.environ.get("OS_GATEWAY_TOKEN", "")
 ORIGIN = os.environ.get("PUBLIC_ORIGIN", "").rstrip("/")
 if len(TOKEN) < 32 or TOKEN.startswith("replace-") or not ORIGIN.startswith("https://"):
     raise RuntimeError("Configure a strong OS_GATEWAY_TOKEN and HTTPS PUBLIC_ORIGIN")
-IMAGES = {"ubuntu": "lscr.io/linuxserver/webtop:ubuntu-xfce", "alpine": "lscr.io/linuxserver/webtop:latest"}
+IMAGES = {"ubuntu": os.environ.get("UBUNTU_IMAGE", "lscr.io/linuxserver/webtop:ubuntu-xfce"), "alpine": os.environ.get("ALPINE_IMAGE", "lscr.io/linuxserver/webtop:latest")}
 LIMIT = min(10, max(1, int(os.environ.get("MAX_SESSIONS", "2"))))
 client = docker.from_env()
 os.makedirs("/state", exist_ok=True)
@@ -146,6 +146,7 @@ async def launch(data: Launch, request: Request):
                 client.containers.run, IMAGES[data.template], detach=True, name="prism-desktop-" + sid,
                 network=network.name, mem_limit="2g", memswap_limit="2g", nano_cpus=1_000_000_000,
                 pids_limit=512, shm_size="512m", cap_drop=["ALL"],
+                log_config=docker.types.LogConfig(type="json-file", config={"max-size": "10m", "max-file": "2"}),
                 cap_add=["CHOWN", "SETUID", "SETGID", "DAC_OVERRIDE", "FOWNER", "KILL"],
                 security_opt=["no-new-privileges:true"],
                 environment={"PUID": "1000", "PGID": "1000", "TZ": "UTC", "SUBFOLDER": prefix, "CUSTOM_USER": "prism", "PASSWORD": password, "TITLE": "PrismAI isolated desktop"},

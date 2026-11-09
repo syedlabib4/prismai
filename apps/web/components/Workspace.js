@@ -114,6 +114,7 @@ export default function Workspace() {
       setAnalysis(null); setComparison([]); setReview(null); setMessages([]);
       setConversationId(null); setLibraryProject(null);
       setSlideAssetId(null);
+      sessionStorage.removeItem("prism-desktop");
       setChatVersion(value => value + 1);
     }
     accountIdentity.current = identity;

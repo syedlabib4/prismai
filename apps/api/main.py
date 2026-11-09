@@ -497,7 +497,7 @@ async def environments(request: Request, context=Depends(workspace)):
                 response = await client.get(origin.rstrip('/') + '/status', headers={'Authorization': 'Bearer ' + token})
                 response.raise_for_status()
                 data = response.json()
-            return {'configured': True, 'online': True, 'templates': [t for t in data.get('templates', []) if t in ['ubuntu', 'alpine']], 'capacity': data.get('capacity', 2), 'active': data.get('active', 0)}
+            return {'configured': True, 'online': True, 'origin': origin.rstrip('/'), 'templates': [t for t in data.get('templates', []) if t in ['ubuntu', 'alpine']], 'capacity': data.get('capacity', 1), 'active': data.get('active', 0)}
         except Exception:
             return {'configured': True, 'online': False, 'templates': []}
     data = await body(request)
@@ -510,7 +510,7 @@ async def environments(request: Request, context=Depends(workspace)):
         async with httpx.AsyncClient(timeout=60, follow_redirects=False) as client:
             response = await client.post(origin.rstrip('/') + ('/sessions/stop' if data.get('action') == 'stop' else '/sessions'), headers={'Authorization': 'Bearer ' + token}, json={'owner': owner, 'template': data['template']})
         if not response.is_success:
-            errors = {409: 'You already have an active session. Open it or end it before launching again.', 429: 'Both desktop slots are in use. Try again after a session ends.', 503: 'The desktop image is unavailable or could not start.'}
+            errors = {409: 'You already have an active session. Open it or end it before launching again.', 429: 'Desktop capacity is in use. Try again after a session ends.', 503: 'The desktop image is unavailable or could not start.'}
             fail(response.status_code if response.status_code in errors else 502, errors.get(response.status_code, 'The Linux gateway could not complete the request.'))
         result = response.json()
         if data.get('action') == 'stop':
@@ -523,4 +523,4 @@ async def environments(request: Request, context=Depends(workspace)):
     except HTTPException:
         raise
     except Exception:
-        fail(502, 'The laptop Linux host is unavailable. Check Docker and the tunnel.')
+        fail(502, 'The Linux host is unavailable. It may be shut down or restarting. Try again shortly.')

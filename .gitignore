@@ -1,6 +1,7 @@
 node_modules/
 *.zip
 .env
+.azure-host/
 .env.*
 !.env.example
 public/

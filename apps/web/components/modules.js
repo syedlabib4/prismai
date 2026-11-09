@@ -743,7 +743,18 @@ export function Environments() {
     try {
       await api("session", {});
       const data = await api("environments");
-      if (mounted.current) setStatus(data);
+      if (mounted.current) {
+        setStatus(data);
+        if (data.origin) setSession(current => {
+          let matches = false;
+          try { matches = !current || new URL(current.url).origin === new URL(data.origin).origin; } catch {}
+          if (!matches) {
+            sessionStorage.removeItem("prism-desktop");
+            return null;
+          }
+          return current;
+        });
+      }
     } catch (e) {
       if (mounted.current) task.setError(e.message);
     }
@@ -811,9 +822,10 @@ export function Environments() {
           : !status.configured
             ? "Linux hosting is not configured."
             : !status.online
-              ? "The laptop host is offline. Keep Docker and the tunnel running, then refresh."
+              ? "The Linux host is offline or starting. Please try again shortly."
               : `Linux host connected · ${status.active} of ${status.capacity} session slots in use.`}
       </p>
+      <button disabled={task.busy} onClick={refresh}>Refresh availability</button>
       <div className="cols">
         {[
           ["ubuntu", "Ubuntu XFCE"],
@@ -825,12 +837,12 @@ export function Environments() {
               <h3>{name}</h3>
               <p className="muted">
                 One-hour session · 2 GB memory · 1 CPU. Files are temporary.
-                Internet access inside the desktop is disabled for this demo.
+                Internet access inside the desktop is disabled.
               </p>
               <button
                 className="primary"
                 data-launch-os={id}
-                disabled={!available || task.busy}
+                disabled={!available || task.busy || (!session && status.active >= status.capacity)}
                 onClick={() => launch(id)}
               >
                 {task.busy ? "Starting desktop…" : "Launch desktop ↗"}
@@ -875,9 +887,9 @@ export function Environments() {
         <button onClick={() => task.run(stop)}>End any existing session</button>
       )}
       <p className="tiny">
-        Temporary laptop-hosted demo: the host laptop, Docker, and tunnel must
-        stay running. Two sessions can run at once. A tunnel restart can change
-        the address and requires reconnecting the app.
+        Each desktop is a temporary workspace with a one-hour limit. End your
+        session when finished to free its slot. Availability follows the host's
+        running schedule; shutting down the host disconnects active desktops.
       </p>
     </>
   );

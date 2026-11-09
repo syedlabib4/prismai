@@ -14,7 +14,10 @@ if (!fs.existsSync(python))
 const port = process.env.PORT || "4183",
   apiPort = process.env.API_PORT || "8002",
   apiEnv = { ...process.env, APP_ORIGIN: "http://127.0.0.1:" + port };
-const gatewayFile = path.join(root, "infrastructure/os-gateway/.env.laptop");
+const azureGatewayFile = path.join(root, "infrastructure/os-gateway/.env.azure");
+const gatewayFile = fs.existsSync(azureGatewayFile)
+  ? azureGatewayFile
+  : path.join(root, "infrastructure/os-gateway/.env.laptop");
 if (fs.existsSync(gatewayFile)) {
   const config = require("node:util").parseEnv(
     fs.readFileSync(gatewayFile, "utf8"),
