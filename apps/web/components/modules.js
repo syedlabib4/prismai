@@ -1,4 +1,5 @@
 "use client";
+import { desktopLoading } from "./desktop-loading";
 import { useEffect, useRef, useState } from "react";
 import {
   api,
@@ -811,12 +812,10 @@ export function Environments() {
       return;
     }
     const tab = window.open("about:blank", "_blank");
-    if (tab) {
-      tab.opener = null;
-      tab.document.title = "Starting PrismAI desktop";
-      tab.document.body.textContent =
-        "Starting your isolated desktop. Please wait…";
-    }
+    if (!tab) { ctx.notify("Allow pop-ups for PrismAI, then try again."); return; }
+    tab.opener = null;
+    const loading = desktopLoading(tab, {template, origin:window.location.origin,
+      dark:document.documentElement.dataset.theme === 'dark', retry:()=>launch(template)});
     task.run(async () => {
       try {
         await api("session", {});
@@ -824,9 +823,14 @@ export function Environments() {
         const next = { ...data, template };
         sessionStorage.setItem("prism-desktop", JSON.stringify(next));
         if (mounted.current) setSession(next);
-        if (tab) tab.location.replace(data.url);
+        loading.clear();
+        if (tab.closed) {
+          await api("environments", {template, action:"stop"});
+          sessionStorage.removeItem("prism-desktop");
+          if (mounted.current) setSession(null);
+        } else tab.location.replace(data.url);
       } catch (e) {
-        tab?.close();
+        loading.error(e.message || "Please try again in a moment.");
         throw e;
       } finally {
         refresh();
