@@ -25,7 +25,7 @@ screenHome = function () {
   const providerNote = document.querySelector('.model-note');
   if (providerNote) providerNote.textContent = 'Task-based routing with fallback. Provider output is not independently verified.';
   const list = document.querySelector('.model-list');
-  if (list) list.innerHTML = ['Groq', 'OpenRouter', 'Mistral', 'Cloudflare', 'Google'].map(x => `<span>✧ ${x}</span>`).join('');
+  if (list) list.innerHTML = ['Groq', 'OpenRouter', 'Cloudflare', 'Google'].map(x => `<span>✧ ${x}</span>`).join('');
   const caption = document.querySelector('.bottom-grid .section-heading span');
   if (caption) caption.textContent = '5 provider integrations';
 };

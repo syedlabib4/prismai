@@ -13,7 +13,6 @@ from core import database, mask, now
 DEFINITIONS = {
     'groq': {'label': 'Groq · GPT-OSS', 'key': 'GROQ_API_KEY', 'model': 'openai/gpt-oss-120b', 'base': 'https://api.groq.com/openai/v1'},
     'openrouter': {'label': 'OpenRouter · Free router', 'key': 'OPENROUTER_API_KEY', 'model': 'openrouter/free', 'base': 'https://openrouter.ai/api/v1'},
-    'mistral': {'label': 'Mistral Small', 'key': 'MISTRAL_API_KEY', 'model': 'mistral-small-latest', 'base': 'https://api.mistral.ai/v1'},
     'cloudflare': {'label': 'Cloudflare · Llama 3.3', 'key': 'CLOUDFLARE_API_TOKEN', 'model': '@cf/meta/llama-3.3-70b-instruct-fp8-fast'},
     'google': {'label': 'Google · Gemini Flash Lite', 'key': 'GOOGLE_API_KEY', 'model': 'gemini-3.5-flash-lite'},
 }
@@ -177,7 +176,7 @@ async def chat(provider, messages, max_tokens=1200, on_delta=None):
     if provider != 'adaptive':
         return await generate(provider, messages, max_tokens, on_delta=on_delta) if on_delta else await generate(provider, messages, max_tokens)
     models = await model_catalog()
-    task = ['mistral', 'groq', 'google', 'openrouter', 'cloudflare'] if re.search(r'code|debug|function|algorithm', messages[-1]['content'], re.I) else ['groq', 'google', 'mistral', 'openrouter', 'cloudflare']
+    task = ['groq', 'google', 'openrouter', 'cloudflare'] if re.search(r'code|debug|function|algorithm', messages[-1]['content'], re.I) else ['groq', 'google', 'openrouter', 'cloudflare']
     order = task + [m['id'] for m in models if m['id'] not in task]
     observed = {}
     quality = quality_scores()

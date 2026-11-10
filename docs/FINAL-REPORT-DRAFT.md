@@ -9,7 +9,7 @@ flowchart LR
  Browser[React / Next.js] --> API[Python FastAPI]
  API --> DB[(MongoDB)]
  API --> Privacy[PII masking]
- Privacy --> Providers[Groq / OpenRouter / Mistral / Google / Cloudflare]
+ Privacy --> Providers[Groq / OpenRouter / Google / Cloudflare]
  API --> Retrieval[Document chunks and embeddings]
  API --> Review[Arithmetic and quoted-evidence review]
  API --> Gateway[Authenticated desktop gateway]

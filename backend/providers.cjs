@@ -3,7 +3,6 @@
 const definitions = {
   groq: { label: 'Groq · GPT-OSS', key: 'GROQ_API_KEY', model: 'openai/gpt-oss-120b', baseURL: 'https://api.groq.com/openai/v1' },
   openrouter: { label: 'OpenRouter · Free router', key: 'OPENROUTER_API_KEY', model: 'openrouter/free', baseURL: 'https://openrouter.ai/api/v1' },
-  mistral: { label: 'Mistral Small', key: 'MISTRAL_API_KEY', model: 'mistral-small-latest', baseURL: 'https://api.mistral.ai/v1' },
   cloudflare: { label: 'Cloudflare · Llama 3.3', key: 'CLOUDFLARE_API_TOKEN', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' },
   google: { label: 'Google · Gemini Flash Lite', key: 'GOOGLE_API_KEY', model: 'gemini-3.5-flash-lite' }
 };
@@ -58,7 +57,7 @@ async function generate(id, messages, options = {}) {
 }
 function routingOrder(text) {
   // Explicit task heuristic, not a learned quality or cost estimate.
-  return /code|debug|function|algorithm/i.test(text) ? ['mistral', 'groq', 'google', 'openrouter', 'cloudflare'] : ['groq', 'google', 'mistral', 'openrouter', 'cloudflare'];
+  return /code|debug|function|algorithm/i.test(text) ? ['groq', 'google', 'openrouter', 'cloudflare'] : ['groq', 'google', 'openrouter', 'cloudflare'];
 }
 async function chat(provider, messages) {
   if (provider !== 'adaptive') return generate(provider, messages);

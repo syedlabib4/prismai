@@ -6,7 +6,7 @@ flowchart LR
   API --> Auth[Guest or account sessions]
   Auth --> DB[(MongoDB Atlas)]
   API --> Router[Weighted model router]
-  Router --> AI[Groq / OpenRouter / Google / Mistral / Cloudflare]
+  Router --> AI[Groq / OpenRouter / Google / Cloudflare]
   API --> Retrieval[Scoped retrieval and source excerpts]
   Retrieval --> Embeddings[Cloudflare embeddings]
   Retrieval --> DB
