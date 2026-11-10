@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import {
   ArrowLeftRight,
   ChevronDown,
+  Search,
   Library,
   ChartColumn,
   Monitor,
@@ -81,6 +82,8 @@ export default function Workspace() {
     [profileMenu, setProfileMenu] = useState(false),
     [userPanel, setUserPanel] = useState(null),
     [renameItem, setRenameItem] = useState(null),
+    [searchOpen, setSearchOpen] = useState(false),
+    [chatSearch, setChatSearch] = useState(""),
     [libraryProject, setLibraryProject] = useState(null),
     [chatVersion, setChatVersion] = useState(0),
     [voiceLanguage, setVoiceLanguage] = useState("en-US"),
@@ -119,6 +122,7 @@ export default function Workspace() {
     const identity = account.user?.id || account.user?._id || account.user?.email || "guest";
     if (accountIdentity.current !== undefined && accountIdentity.current !== identity) {
       chatWork.current.clear();
+      setSearchOpen(false); setChatSearch('');
       setAnalysis(null); setComparison([]); setReview(null); setMessages([]);
       setConversationId(null); setLibraryProject(null);
       setSlideAssetId(null);
@@ -268,6 +272,14 @@ export default function Workspace() {
     setChatVersion((value) => value + 1);
     navigate("workspace");
   }
+  function openConversation(item) {
+    if (chatBusy) return;
+    const work = chatWork.current.get(item.id);
+    setAnalysis(work?.analysis || null); setComparison(work?.comparison || []);
+    setReview(null); setChatVersion(value=>value+1);
+    setMessages(item.messages || []); setConversationId(item.id);
+    setSearchOpen(false); setChatSearch(''); navigate('workspace');
+  }
   const context = {
     route,
     navigate,
@@ -329,12 +341,15 @@ export default function Workspace() {
         />
       )}
       <aside ref={asideRef}>
+        <div className="sidebar-brand-row">
         <a className="brand" href="/" aria-label="PrismAI home">
           <span className="logo">
             <BrandMark />
           </span>
           <span className="prism-wordmark">PrismAI</span>
         </a>
+        <button className="chat-search-toggle" aria-label="Search recent chats" title="Search recent chats" onClick={()=>{setChatSearch('');setNavOpen(false);setSearchOpen(true);}}><Search size={19}/></button>
+        </div>
         <button className="new" id="new" disabled={chatBusy} onClick={newChat}>
           <Plus size={16} /> New conversation
         </button>
@@ -369,16 +384,7 @@ export default function Workspace() {
               <div className="recent-row" key={item.id}>
                 <button
                   disabled={chatBusy}
-                  onClick={() => {
-                    const work = chatWork.current.get(item.id);
-                    setAnalysis(work?.analysis || null);
-                    setComparison(work?.comparison || []);
-                    setReview(null);
-                    setChatVersion((value) => value + 1);
-                    setMessages(item.messages || []);
-                    setConversationId(item.id);
-                    navigate("workspace");
-                  }}
+                  onClick={() => openConversation(item)}
                 >
                   {item.title}
                 </button>
@@ -510,20 +516,6 @@ export default function Workspace() {
             <b>{routes.find((r) => r[0] === route)?.[1]}</b>
           </div>
           <div className="header-right">
-            {conversationId && route === "workspace" && (
-              <button
-                className="chat-title-button"
-                onClick={() => {
-                  const item = history.find(
-                    (item) => item.id === conversationId,
-                  );
-                  if (item) setRenameItem(item);
-                }}
-                aria-label="Rename current conversation"
-              >
-                <Pencil size={14} /> Rename chat
-              </button>
-            )}
           </div>
         </header>
         <main
@@ -560,6 +552,13 @@ export default function Workspace() {
           }}
         />
       )}
+      {searchOpen && <AppDialog title="Search recent chats" onClose={()=>setSearchOpen(false)}>
+        <label className="field chat-search-field"><span>Search by title or message</span><input autoFocus type="search" value={chatSearch} onChange={event=>setChatSearch(event.target.value)} placeholder="Find a conversation…"/></label>
+        <div className="chat-search-results">{history.filter(item=>!chatSearch.trim() || [item.title,...(item.messages || []).map(message=>message.text)].join(' ').toLocaleLowerCase().includes(chatSearch.trim().toLocaleLowerCase())).map(item=><button key={item.id} disabled={chatBusy} onClick={()=>openConversation(item)}><MessageSquare size={17}/><span><strong>{item.title || 'Untitled conversation'}</strong><small>{mask((item.messages || []).find(message=>message.text?.toLocaleLowerCase().includes(chatSearch.trim().toLocaleLowerCase()))?.text || 'Open conversation').slice(0,110)}</small></span></button>)}
+        {!history.length && <p className="muted">Your recent chats will appear here.</p>}
+        {!!history.length && !history.some(item=>[item.title,...(item.messages || []).map(message=>message.text)].join(' ').toLocaleLowerCase().includes(chatSearch.trim().toLocaleLowerCase())) && <p className="muted">No matching chats. Try another title or phrase.</p>}
+        </div>
+      </AppDialog>}
       {accountOpen && <Account onClose={() => setAccountOpen(false)} />}
       {privacyOpen && (
         <PrivacyInfo

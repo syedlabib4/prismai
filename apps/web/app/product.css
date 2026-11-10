@@ -366,6 +366,19 @@ main#main[data-page=workspace]>.page-content:has(#docs) { display:flex; flex-dir
 #recent .recent-row>button:first-child { flex:1; min-width:0; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; text-align:left; background:transparent; border:0; }
 #recent .recent-row .rename-chat { flex:0 0 28px; width:28px; min-height:30px; padding:5px; display:grid; place-items:center; border:0; background:transparent; color:var(--muted); opacity:0; }
 .recent-row:hover .rename-chat,.recent-row:focus-within .rename-chat { opacity:1!important; }
+#recent .recent-row .rename-chat{opacity:1;flex-basis:36px;width:36px;min-height:36px;border-radius:7px}
+#recent .recent-row .rename-chat:hover{color:var(--ink);background:var(--surface-3)}
+.sidebar-brand-row{display:flex;align-items:center;gap:8px;padding:0 7px}
+.sidebar-brand-row .brand{padding:0;flex:1;min-width:0;gap:10px}
+.chat-search-toggle{display:grid;place-items:center;flex:0 0 40px;width:40px;min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--muted);padding:0}
+.chat-search-toggle:hover{background:var(--surface-3);color:var(--ink)}
+.chat-search-results{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto;margin-top:16px}
+.chat-search-results>button{display:flex;align-items:center;gap:13px;padding:14px;text-align:left;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--ink)}
+.chat-search-results>button:hover{border-color:var(--line);background:var(--surface-2)}
+.chat-search-results>button>span{min-width:0;flex:1}
+.chat-search-results strong,.chat-search-results small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-search-results strong{font-size:14px;font-weight:600}
+.chat-search-results small{font-size:12px;color:var(--muted);margin-top:4px}
 .sidebar-bottom { position:relative; flex-shrink:0; }
 .profile { position:relative; z-index:32; width:100%; }
 .profile-dismiss { position:fixed; inset:0; z-index:30; border:0; border-radius:0; background:transparent; padding:0; }
