@@ -2,13 +2,16 @@
 
 import {useEffect, useRef, useState} from 'react';
 
-import {Gamepad2, Play, Square, RotateCcw, Maximize, Download, Trash2} from 'lucide-react';
+import {Play, Square, RotateCcw, Maximize, Download, Trash2} from 'lucide-react';
 
 import {api, useApp, Heading, Notice, ModelSelect, download} from './shared';
 
 import {prepareGame} from './game-preview';
+import Illustration from './Illustration';
 
 
+
+function gameTitle(game){const title=game?.html?.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];return title?title.replace(/<[^>]*>/g,'').trim().slice(0,100):game?.name||'Playground';}
 
 const examples=['Create Snake with arrow keys, touch controls, score and increasing speed.', 'Create a memory matching game with colourful geometric cards and a move counter.', 'Create Pong against a simple computer opponent with keyboard and touch controls.'];
 
@@ -16,9 +19,11 @@ export default function GameBuilder() {
 
   const ctx=useApp();
 
-  const [prompt,setPrompt]=useState(''),[model,setModel]=useState('adaptive'),[game,setGame]=useState(null),[saved,setSaved]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[preview,setPreview]=useState(''),[run,setRun]=useState(0),[device,setDevice]=useState('desktop');
+  const [prompt,setPrompt]=useState(''),[model,setModel]=useState('adaptive'),[game,setGame]=useState(null),[saved,setSaved]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[preview,setPreview]=useState(''),[run,setRun]=useState(0),[device,setDevice]=useState('desktop'),[focus,setFocus]=useState(false),[runtimeError,setRuntimeError]=useState('');
 
   const controller=useRef(null),alive=useRef(true),canvas=useRef(null);
+  useEffect(()=>{const receive=e=>{if(e.source===canvas.current?.querySelector('iframe')?.contentWindow&&e.data?.type==='prism-game-error'){setRuntimeError(String(e.data.message||'Game runtime error').slice(0,180));setPreview('');}};window.addEventListener('message',receive);return()=>window.removeEventListener('message',receive);},[]);
+  useEffect(()=>{const update=()=>canvas.current?.querySelector('iframe')?.contentWindow?.postMessage({type:'prism-preview-size',fullscreen:document.fullscreenElement===canvas.current},'*');document.addEventListener('fullscreenchange',update);return()=>document.removeEventListener('fullscreenchange',update);},[]);
 
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;controller.current?.abort();}},[]);
 
@@ -32,7 +37,7 @@ export default function GameBuilder() {
 
   async function generate(event){event.preventDefault();if(busy||!prompt.trim())return;setBusy(true);setError('');setPreview('');const abort=new AbortController();controller.current=abort;
 
-    try{const response=await fetch('/api/games',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,provider:model,id:game?._id}),signal:AbortSignal.any([abort.signal,AbortSignal.timeout(120000)])});const data=await response.json();if(!response.ok)throw Error(data.error||data.detail||'Could not create the game.');if(!alive.current)return;setGame(data.asset);setPrompt('');await refresh();}
+    try{const response=await fetch('/api/games',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,provider:model,id:game?._id}),signal:AbortSignal.any([abort.signal,AbortSignal.timeout(180000)])});const data=await response.json();if(!response.ok)throw Error(data.error||data.detail||'Could not create the game.');if(!alive.current)return;setGame(data.asset);setPrompt('');await refresh();}
 
     catch(e){if(alive.current)setError(e.name==='AbortError'?'Request stopped. Check saved games before retrying; the server may have finished saving.':e.message);}
 
@@ -40,11 +45,11 @@ export default function GameBuilder() {
 
   async function undo(){try{const r=await api('games/'+game._id+'/undo',{});if(alive.current){setGame(r.asset);setPreview('');ctx.notify('Previous version restored and saved.');}}catch(e){if(alive.current)setError(e.message);}}
 
-  function play(){setError('');try{setPreview(prepareGame(game.html));setRun(x=>x+1);}catch{setError('The game could not be prepared. Try regenerating it.');}}
+  function play(){setError('');setRuntimeError('');try{setPreview(prepareGame(game.html));setRun(x=>x+1);}catch{setError('The game could not be prepared. Try regenerating it.');}}
 
   async function remove(){if(!game||!confirm('Delete this saved game?'))return;try{await api('games/'+game._id,undefined,'DELETE');setGame(null);setPreview('');await refresh();}catch(e){setError(e.message);}}
 
-  return <div className="studio-page game-builder"><Heading title="Game Builder">Describe a small 2D game. Build it, play it, then refine the rules.</Heading>
+  return <div className="studio-page game-builder" data-focus={focus}><Heading title="Game Builder">Describe a small 2D game. Build it, play it, then refine the rules.</Heading>
 
     <div className="game-layout"><form className="panel game-controls" onSubmit={generate}>
 
@@ -52,15 +57,15 @@ export default function GameBuilder() {
 
       {!game&&<div className="game-examples" aria-label="Example game ideas">{examples.map((s,i)=><button key={s} type="button" disabled={busy} onClick={()=>setPrompt(s)}>{['Snake','Memory cards','Pong'][i]}</button>)}</div>}
 
-      <label className="field">Writing model<ModelSelect id="game-model" value={model} onChange={setModel}/></label>
+      <label className="field">Coding model<ModelSelect id="game-model" value={model} onChange={setModel}/></label>
 
-      <button className="primary" disabled={busy||!ctx.ready||!prompt.trim()}>{busy?'Building your game…':game?'Update game':'Generate game'}</button>
+      <button className="primary" disabled={busy||!ctx.ready||!prompt.trim()}>{busy?'Building and reviewing…':game?'Update game':'Generate game'}</button>
 
       {busy&&<button type="button" onClick={()=>controller.current?.abort()}>Stop request</button>}
 
       <Notice>{error}</Notice>
 
-      <p className="tiny">Games save automatically to your Library. Generated code may need a follow-up fix. No multiplayer or backend services.</p>
+      <p className="tiny">Auto prioritizes a primary reasoning model over chat’s speed/cost routing. Each game receives a second code-review pass and saves to your Library. Play-test the result; generated code can still need fixes. No multiplayer or backend services.</p>
 
       {game&&<button type="button" disabled={busy} onClick={()=>{setGame(null);setPreview('');setPrompt('');}}>Start a new game</button>}
 
@@ -68,8 +73,9 @@ export default function GameBuilder() {
 
     </form><section className="game-workspace" aria-label="Game preview">
 
-      <div className="game-actions"><strong>{game?game.name:'Playground'}</strong><div>
+      <div className="game-actions"><strong>{gameTitle(game)}</strong><div>
 
+        <button onClick={()=>setFocus(v=>!v)}>{focus?"Show editor":"Focus mode"}</button>
         <button disabled={!game||busy} onClick={play}><Play size={16}/> {preview?'Restart':'Play'}</button>
 
         <button disabled={!preview} onClick={()=>setPreview('')}><Square size={16}/> Stop</button>
@@ -78,7 +84,8 @@ export default function GameBuilder() {
 
       </div></div>
 
-      <div className="game-stage" data-device={device} ref={canvas}>{preview?<iframe key={run} title="Generated game — isolated preview" sandbox="allow-scripts" allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'; clipboard-read 'none'; clipboard-write 'none'" referrerPolicy="no-referrer" srcDoc={preview}/>:<div className="game-empty"><Gamepad2 size={60} strokeWidth={1.3}/><h2>{busy?'Building the rules and controls…':game?'Your game is ready to try.':'Your next game starts with an idea.'}</h2><p>{game?'Choose Play to run it in an isolated preview.':'Start with Snake, Pong or a memory game, or describe your own.'}</p></div>}</div>
+      {runtimeError&&<div className="notice" role="alert">The game could not run: {runtimeError} <button onClick={()=>{setFocus(false);setPrompt('Fix this runtime error and preserve the requested game: '+runtimeError);setRuntimeError('');}}>Prepare a fix</button></div>}
+      <div className="game-stage" data-device={device} ref={canvas}>{preview?<iframe key={run} title="Generated game — isolated preview" sandbox="allow-scripts" allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'; clipboard-read 'none'; clipboard-write 'none'" referrerPolicy="no-referrer" srcDoc={preview}/>:<div className="game-empty"><Illustration name="games" compact/><h2>{busy?'Building and reviewing the rules…':game?'Your game is ready to try.':'Your next game starts with an idea.'}</h2><p>{game?'Choose Play to run it in an isolated preview.':'Start with Snake, Pong or a memory game, or describe your own.'}</p></div>}</div>
 
       <div className="game-bottom"><div className="game-devices" aria-label="Preview size">{['desktop','mobile'].map(x=><button key={x} aria-pressed={device===x} onClick={()=>setDevice(x)}>{x==='desktop'?'Desktop':'Mobile'}</button>)}</div><div>
 

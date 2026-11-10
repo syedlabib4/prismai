@@ -327,7 +327,7 @@ async def generate_game(request: Request, context=Depends(workspace)):
     await limit(db, owner, 3)
     html, model = await games.generate(prompt, provider, old.get('html') if old else None)
     asset = {'_id':old['_id'] if old else str(uuid.uuid4()), 'owner':owner, 'kind':'game',
-        'name':old['name'] if old else prompt[:70], 'html':html, 'model':model,
+        'name':mask(re.sub(r'<[^>]*>', '', (re.search(r'<title[^>]*>(.*?)</title>', html, re.I|re.S).group(1) if re.search(r'<title[^>]*>(.*?)</title>', html, re.I|re.S) else prompt[:70])))[:80], 'html':html, 'model':model,
         'createdAt':old['createdAt'] if old else now(), 'updatedAt':now(),
         'versions':(old.get('versions', []) + [{'html':old['html'],'model':old.get('model')}])[-5:] if old else []}
     await db.assets.update_one({'_id':asset['_id'], 'owner':owner}, {'$set':asset}, upsert=True)

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tic Tac Toe</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+    --bg:#f0f0f0;
+    --fg:#222;
+    --cell-bg:#fff;
+    --cell-border:#444;
+    --focus:#0066ff;
+}
+body{
+    margin:0;
+    font-family:sans-serif;
+    background:var(--bg);
+    color:var(--fg);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:1rem;
+}
+h1{
+    margin:0.5rem 0;
+}
+#instructions{
+    max-width:30rem;
+    text-align:center;
+    margin-bottom:0.5rem;
+}
+#status{
+    margin:0.5rem 0;
+    font-weight:bold;
+    min-height:1.2em;
+}
+#game{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:5px;
+    width:90vmin;
+    max-width:400px;
+    aspect-ratio:1;
+}
+.cell{
+    font-size:calc(10vmin);
+    background:var(--cell-bg);
+    border:2px solid var(--cell-border);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    user-select:none;
+}
+.cell:focus{
+    outline:3px solid var(--focus);
+}
+button{
+    margin-top:1rem;
+    padding:0.5rem 1rem;
+    font-size:1rem;
+}
+@media (prefers-reduced-motion: reduce){
+    .flash{
+        animation:none;
+    }
+}
+</style>
+</head>
+<body>
+<h1>Tic Tac Toe</h1>
+<p id="instructions">Tap or click a cell to place your mark. Players alternate between X and O. First to three in a row wins. Use the “New round” button to reset.</p>
+<div id="status" aria-live="polite"></div>
+<div id="game" role="grid" aria-label="Tic Tac Toe board"></div>
+<button id="newRound">New round</button>
+<script>
+(() => {
+    const statusEl = document.getElementById('status');
+    const boardEl = document.getElementById('game');
+    const newRoundBtn = document.getElementById('newRound');
+
+    let board = []; // 0 empty, 1 X, 2 O
+    let currentPlayer = 1; // 1 = X, 2 = O
+    let gameOver = false;
+    let animationId = null;
+    let lastTime = 0;
+
+    function initBoard() {
+        board = [0,0,0,0,0,0,0,0,0];
+        boardEl.innerHTML = '';
+        for (let i = 0; i < 9; i++) {
+            const btn = document.createElement('button');
+            btn.className = 'cell';
+            btn.setAttribute('role', 'gridcell');
+            btn.setAttribute('aria-label', `Row ${Math.floor(i/3)+1} Column ${i%3+1}`);
+            btn.dataset.index = i;
+            btn.addEventListener('click', onCellClick);
+            btn.addEventListener('keydown', onCellKey);
+            boardEl.appendChild(btn);
+        }
+        currentPlayer = 1;
+        gameOver = false;
+        statusEl.textContent = `Player X's turn`;
+    }
+
+    function onCellClick(e) {
+        if (gameOver) return;
+        const idx = +e.currentTarget.dataset.index;
+        if (board[idx] !== 0) return;
+        makeMove(idx);
+    }
+
+    function onCellKey(e) {
+        if (gameOver) return;
+        const key = e.key;
+        const idx = +e.currentTarget.dataset.index;
+        const r = Math.floor(idx / 3);
+        const c = idx % 3;
+
+        if (key === 'Enter' || key === ' ') {
+            e.preventDefault();
+            if (board[idx] === 0) makeMove(idx);
+            return;
+        }
+
+        if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)) {
+            e.preventDefault();
+            let nr = r, nc = c;
+            if (key === 'ArrowUp')    nr = (r + 2) % 3;
+            if (key === 'ArrowDown')  nr = (r + 1) % 3;
+            if (key === 'ArrowLeft')  nc = (c + 2) % 3;
+            if (key === 'ArrowRight') nc = (c + 1) % 3;
+            const newIdx = nr * 3 + nc;
+            boardEl.children[newIdx].focus();
+        }
+    }
+
+    function makeMove(idx) {
+        board[idx] = currentPlayer;
+        const cell = boardEl.children[idx];
+        cell.textContent = currentPlayer === 1 ? 'X' : 'O';
+        cell.disabled = true;
+
+        if (checkWin()) {
+            statusEl.textContent = `Player ${currentPlayer === 1 ? 'X' : 'O'} wins!`;
+            gameOver = true;
+        } else if (board.every(v => v !== 0)) {
+            statusEl.textContent = 'Draw!';
+            gameOver = true;
+        } else {
+            currentPlayer = 3 - currentPlayer;
+            statusEl.textContent = `Player ${currentPlayer === 1 ? 'X' : 'O'}'s turn`;
+        }
+    }
+
+    function checkWin() {
+        const lines = [
+            [0,1,2],[3,4,5],[6,7,8],
+            [0,3,6],[1,4,7],[2,5,8],
+            [0,4,8],[2,4,6]
+        ];
+        return lines.some(line => line.every(i => board[i] === currentPlayer));
+    }
+
+    newRoundBtn.addEventListener('click', initBoard);
+
+    // Simple animation loop – respects reduced motion and visibility
+    function loop(time) {
+        const dt = time - lastTime;
+        lastTime = time;
+        // placeholder for future subtle effects
+        animationId = requestAnimationFrame(loop);
+    }
+
+    function prefersReducedMotion() {
+        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            cancelAnimationFrame(animationId);
+            animationId = null;
+        } else if (!animationId && !prefersReducedMotion()) {
+            animationId = requestAnimationFrame(loop);
+        }
+    });
+
+    initBoard();
+    if (!prefersReducedMotion()) {
+        animationId = requestAnimationFrame(loop);
+    }
+})();
+</script>
+</body>
+</html>

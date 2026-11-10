@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tic Tac Toe</title>
+<style>
+body{font-family:system-ui,Arial,sans-serif;margin:0;padding:0;background:#222;color:#eee;display:flex;justify-content:center;align-items:center;height:100vh;}
+#gameContainer{max-width:400px;text-align:center;width:90vw;}
+canvas{background:#111;border:2px solid #555;width:100%;height:auto;touch-action:none;}
+#controls{margin:10px 0;}
+button{margin:2px;padding:10px 16px;font-size:1rem;background:#444;color:#eee;border:none;border-radius:4px;}
+button:focus{outline:2px solid #0ff;}
+#score{margin-top:10px;font-size:1.1rem;}
+#gameOver{margin-top:10px;font-size:1.4rem;color:#f88;}
+#touchButtons{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:8px;}
+.touchBtn{background:#333;color:#eee;border:none;border-radius:4px;font-size:1.5rem;padding:12px;display:flex;justify-content:center;align-items:center;}
+.touchBtn:focus{outline:2px solid #0ff;}
+</style>
+</head>
+<body>
+<div id="gameContainer">
+<h1>Tic Tac Toe</h1>
+<p>Use arrow keys or tap the grid. Space/Enter to mark. Start, pause or restart with the buttons.</p>
+<canvas id="gameCanvas" aria-label="Tic Tac Toe board" role="img"></canvas>
+<div id="touchButtons"></div>
+<div id="score">X Wins: 0  O Wins: 0  Draws: 0</div>
+<div id="controls">
+<button id="startBtn">Start</button>
+<button id="pauseBtn">Pause</button>
+<button id="restartBtn">Restart</button>
+</div>
+<div id="gameOver" aria-live="polite"></div>
+</div>
+<script>
+(() => {
+const canvas=document.getElementById('gameCanvas');
+const ctx=canvas.getContext('2d');
+const touchDiv=document.getElementById('touchButtons');
+const startBtn=document.getElementById('startBtn');
+const pauseBtn=document.getElementById('pauseBtn');
+const restartBtn=document.getElementById('restartBtn');
+const scoreEl=document.getElementById('score');
+const gameOverEl=document.getElementById('gameOver');
+let board=new Array(9).fill(null);
+let current='X',state='playing',cursor=0;
+let scores={X:0,O:0,draw:0};
+let running=false,paused=false,blinkOn=true,blinkTime=0,lastTime=0;
+const prefersReduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cellSize=0;
+function resizeCanvas(){canvas.width=canvas.clientWidth;canvas.height=canvas.clientWidth;cellSize=canvas.width/3;}
+function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);
+ctx.lineWidth=4;ctx.strokeStyle='#555';ctx.beginPath();
+ctx.moveTo(cellSize,0);ctx.lineTo(cellSize,canvas.height);
+ctx.moveTo(cellSize*2,0);ctx.lineTo(cellSize*2,canvas.height);
+ctx.moveTo(0,cellSize);ctx.lineTo(canvas.width,cellSize);
+ctx.moveTo(0,cellSize*2);ctx.lineTo(canvas.width,cellSize*2);
+ctx.stroke();
+board.forEach((v,i)=>{if(v){let r=Math.floor(i/3),c=i%3;ctx.font='80px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=v==='X'?'#0f0':'#f00';ctx.fillText(v,r*cellSize+cellSize/2,c*cellSize+cellSize/2);}});
+if(state==='playing'&&!prefersReduced){if(blinkOn){ctx.strokeStyle='#0ff';ctx.lineWidth=4;ctx.strokeRect((cursor%3)*cellSize,Math.floor(cursor/3)*cellSize,cellSize,cellSize);}}
+}
+function checkWin(){const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+for(let l of lines){if(board[l[0]]&&board[l[0]]===board[l[1]]&&board[l[1]]===board[l[2]])return board[l[0]];}
+if(board.every(v=>v))return 'draw';return null;}
+function update(){const result=checkWin();if(result){state='ended';if(result==='draw'){scores.draw++;gameOverEl.textContent='Draw!';}else{scores[result]++;gameOverEl.textContent=result+' Wins!';}updateScore();}}
+function updateScore(){scoreEl.textContent=`X Wins: ${scores.X}  O Wins: ${scores.O}  Draws: ${scores.draw}`;}
+function loop(now){if(!running||paused){lastTime=now;requestAnimationFrame(loop);return;}
+let delta=now-lastTime;lastTime=now;
+if(!prefersReduced){blinkTime+=delta;if(blinkTime>500){blinkOn=!blinkOn;blinkTime=0;}}
+update();draw();requestAnimationFrame(loop);}
+function resetBoard(){board=new Array(9).fill(null);current='X';state='playing';cursor=0;gameOverEl.textContent='';}
+function init(){resetBoard();running=false;paused=false;pauseBtn.textContent='Pause';draw();}
+function togglePause(){paused=!paused;pauseBtn.textContent=paused?'Resume':'Pause';}
+function cellFromEvent(e){const rect=canvas.getBoundingClientRect();const x=Math.floor((e.clientX-rect.left)/cellSize);const y=Math.floor((e.clientY-rect.top)/cellSize);return y*3+x;}
+function markCell(idx){if(idx<0||idx>8||board[idx])return;board[idx]=current;current=current==='X'?'O':'X';update();draw();}
+function keyHandler(e){if(state!=='playing'||paused)return;
+if(e.key==='p'){togglePause();return;}
+if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+let r=Math.floor(cursor/3),c=cursor%3;
+if(e.key==='ArrowUp'&&r>0)r--;if(e.key==='ArrowDown'&&r<2)r++;if(e.key==='ArrowLeft'&&c>0)c--;if(e.key==='ArrowRight'&&c<2)c++;
+cursor=r*3+c;draw();return;
+}
+if(['1','2','3','4','5','6','7','8','9'].includes(e.key)){
+let idx=parseInt(e.key)-1;cursor=idx;markCell(idx);return;
+}
+if(e.key===' '||e.key==='Enter'){markCell(cursor);return;}
+}
+function createTouchButtons(){for(let i=0;i<9;i++){let btn=document.createElement('button');btn.className='touchBtn';btn.dataset.idx=i;btn.textContent='';btn.addEventListener('click',()=>{cursor=i;markCell(i);});touchDiv.appendChild(btn);}}
+startBtn.addEventListener('click',()=>{if(!running){running=true;lastTime=performance.now();requestAnimationFrame(loop);}});
+pauseBtn.addEventListener('click',togglePause);
+restartBtn.addEventListener('click',()=>{resetBoard();running=false;paused=false;pauseBtn.textContent='Pause';draw();});
+canvas.addEventListener('click',e=>{if(state!=='playing'||paused)return;let idx=cellFromEvent(e);cursor=idx;markCell(idx);});
+createTouchButtons();resizeCanvas();window.addEventListener('resize',resizeCanvas);
+document.addEventListener('keydown',keyHandler);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){paused=true;pauseBtn.textContent='Resume';}});
+init();
+})();
+</script>
+</body>
+</html>

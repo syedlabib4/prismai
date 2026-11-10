@@ -1,5 +1,9 @@
 # Game Builder
 
+November 10 quality update: Game Auto now prioritizes primary Groq GPT-OSS (currently 120B) then Google instead of the general chat speed/cost score. It generates and reviews the source in two bounded calls before saving. Explicit selections remain explicit. Known named games require a matching final document title; saved and displayed names follow the generated title. This is not a benchmark proving optimal model choice or a guarantee that generated logic is bug-free.
+
+The preview repairs narrowly matched legacy Tic Tac Toe row/column, hit-scaling and repeated-score defects, plus a saved Snake syntax and direction-gating defect. Browser regression fixtures cover every grid cell at three sizes, one-time scoring, Snake directions, viewport fullscreen from mobile mode, and actual title display. Focus mode expands the player, common controls receive consistent styling, and iframe runtime errors offer a user-initiated repair prompt. Fullscreen preserves the game aspect ratio; square boards remain square. A transparent silver/cobalt illustration is included as a compressed WebP asset.
+
 Generate small single-file 2D browser games through existing text providers. This is not a Unity/Unreal, multiplayer, or server-game generator. Generated mechanics, accessibility and optimization remain model-dependent and should be play-tested.
 
 The UI provides example prompts, model selection, follow-up revisions, explicit Play/Restart/Stop, full-screen, desktop/mobile preview widths, HTML download, a saved-game selector, undo, deletion, Library and Project integration. Generation auto-saves; five previous versions are retained. Owners can store 30 games. Source is bounded to 100 KB per version. The API charges generation against existing request limits. Requests can be stopped client-side, but a server request already in flight may still finish saving.

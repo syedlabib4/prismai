@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snake Game</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:10px;background:#111;color:#eee;display:flex;flex-direction:column;align-items:center}
+h1{margin:10px}
+#controls{margin:10px}
+button{margin:5px;padding:5px 10px;font-size:1rem}
+#instructions{margin-top:10px}
+#touchControls{display:flex;justify-content:center;margin-top:5px}
+.dirBtn{font-size:2rem;width:60px;height:60px;margin:2px}
+canvas{background:#222;border:2px solid #fff;max-width:100%;height:auto}
+#score{margin:10px;font-size:1.2rem}
+#gameOver{color:#f00;font-size:1.5rem;margin:10px}
+</style>
+</head>
+<body>
+<h1>Snake Game</h1>
+<div id="controls">
+  <button id="startBtn">Start</button>
+  <button id="pauseBtn">Pause</button>
+  <button id="restartBtn">Restart</button>
+  <div id="instructions">
+    <p>Keyboard: Arrow keys</p>
+    <div id="touchControls">
+      <button class="dirBtn" data-dir="up">↑</button>
+      <button class="dirBtn" data-dir="left">←</button>
+      <button class="dirBtn" data-dir="right">→</button>
+      <button class="dirBtn" data-dir="down">↓</button>
+    </div>
+  </div>
+</div>
+<canvas id="gameCanvas" width="400" height="400"></canvas>
+<p id="score">Score: 0</p>
+<p id="gameOver" style="display:none;">Game Over</p>
+<script>
+const canvas=document.getElementById('gameCanvas'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),overEl=document.getElementById('gameOver');
+const startBtn=document.getElementById('startBtn'),pauseBtn=document.getElementById('pauseBtn'),restartBtn=document.getElementById('restartBtn');
+const dirBtns=document.querySelectorAll('.dirBtn');
+const gridSize=20;const cellSize=canvas.width/gridSize;
+let snake,food,dir,moveInterval,score,gameState,lastTime,accumulator,wasHidden;
+
+function init(){snake=[{x:gridSize/2,y:gridSize/2-1},{x:gridSize/2-1,y:gridSize/2-1},{x:gridSize/2-2,y:gridSize/2-1}];dir='right';spawnFood();moveInterval=200;score=0;updateScore();overEl.style.display='none';gameState='running';wasHidden=false;}
+function spawnFood(){do{food={x:Math.floor(Math.random()*gridSize),y:Math.floor(Math.random()*gridSize)}}while(snake.some(s=>s.x===food.x&&s.y===food.y));}
+function updateScore(){scoreEl.textContent='Score: '+score;}
+function move(){const head={x:snake[0].x,y:snake[0].y};switch(dir){case'up':head.y--;break;case'down':head.y++;break;case'left':head.x--;break;case'right':head.x++;break;}if(head.x<0||head.x>=gridSize||head.y<0||head.y>=gridSize||snake.some(s=>s.x===head.x&&s.y===head.y)){gameOver();return;}snake.unshift(head);if(head.x===food.x&&head.y===food.y){score++;updateScore();if(moveInterval>80)moveInterval-=5;spawnFood();}else{snake.pop();}}
+function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#0f0';snake.forEach(s=>ctx.fillRect(s.x*cellSize,s.y*cellSize,cellSize,cellSize));ctx.fillStyle='#f00';ctx.fillRect(food.x*cellSize,food.y*cellSize,cellSize,cellSize);}
+function loop(ts){if(!lastTime){lastTime=ts;requestAnimationFrame(loop);return;}const dt=ts-lastTime;lastTime=ts;if(gameState==='running'){accumulator+=dt;if(accumulator>=moveInterval){move();accumulator=0;}}draw();requestAnimationFrame(loop);}
+function gameOver(){gameState='paused';overEl.style.display='block';}
+function setDir(nd){if((dir==='up'||dir==='down')&&nd==='up'||nd==='down'||(dir==='left'||dir==='right')&&nd==='left'||nd==='right')return;if((dir==='up'&&nd==='down')||(dir==='down'&&nd==='up')||(dir==='left'&&nd==='right')||(dir==='right'&&nd==='left'))return;dir=nd;}
+startBtn.addEventListener('click',()=>{if(gameState!=='running'){init();}});
+pauseBtn.addEventListener('click',()=>{if(gameState==='running')gameState='paused';else if(gameState==='paused')gameState='running';});
+restartBtn.addEventListener('click',()=>{init();});
+window.addEventListener('keydown',e=>{switch(e.key){case'ArrowUp':setDir('up');break;case'ArrowDown':setDir('down');break;case'ArrowLeft':setDir('left');break;case'ArrowRight':setDir('right');break;}});}
+dirBtns.forEach(b=>b.addEventListener('click',()=>setDir(b.dataset.dir)));
+document.addEventListener('visibilitychange',()=>{if(document.hidden){wasHidden=true;gameState='paused';}else if(wasHidden){wasHidden=false;gameState='running';}});
+init();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -44,3 +44,26 @@ def test_undo_is_owner_scoped_and_persisted():
     query,update=assets.updates[0]
     assert query=={'_id':'mine','owner':'one','kind':'game'}
     assert update['$set']['html']==HTML and update['$set']['versions']==[]
+
+def test_explicit_model_reviews_code_and_rejects_wrong_game(monkeypatch):
+    calls=[]
+    async def chat(provider,messages,**kw):
+        calls.append((provider,messages))
+        return {'ok':True,'text':HTML.replace('<body>','<head><title>Pong</title></head><body>'),'model':'test'}
+    monkeypatch.setattr(games.providers,'chat',chat)
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(games.generate('Create Snake','groq'))
+    assert e.value.status_code==502 and 'different game' in str(e.value.detail)
+    assert len(calls)==2 and all(c[0]=='groq' for c in calls)
+    assert 'Review and repair' in calls[1][1][0]['content']
+
+def test_auto_prefers_primary_reasoning_model(monkeypatch):
+    calls=[]
+    async def catalog():return [{'id':'groq','configured':True},{'id':'google','configured':True}]
+    async def chat(provider,messages,**kw):
+        calls.append(provider)
+        return {'ok':True,'text':HTML.replace('<body>','<head><title>Pong</title></head><body>'),'model':'primary'}
+    monkeypatch.setattr(games.providers,'model_catalog',catalog)
+    monkeypatch.setattr(games.providers,'chat',chat)
+    _,model=asyncio.run(games.generate('Create Pong'))
+    assert model=='primary' and calls==['groq','groq']

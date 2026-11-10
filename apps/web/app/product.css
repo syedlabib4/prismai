@@ -546,3 +546,9 @@ main#main[data-page=workspace]>.page-content:has(#docs) { display:flex; flex-dir
 @media(max-width:1050px){.game-layout{grid-template-columns:1fr}.game-stage{height:520px}}
 @media(max-width:540px){.game-stage{height:480px}.game-actions>div{width:100%}.game-bottom>div{width:100%}.game-controls{padding:18px}}
 .game-empty h2{color:#edf3ff}
+.game-stage:fullscreen{width:100vw!important;height:100dvh!important;border:0!important;padding:0!important}
+.game-stage:fullscreen iframe,.game-stage[data-device=mobile]:fullscreen iframe{width:100%!important;max-width:none!important;height:100%!important;display:block}
+.game-empty .illustration-stage{width:230px;height:230px;min-height:0;margin:0 auto 16px}.game-empty .premium-illustration{width:100%;height:100%;object-fit:contain}.game-empty h2{margin:12px 0;font-size:24px}.game-actions strong{font-size:18px}
+html:has(main[data-page=games]){scroll-behavior:auto!important}main[data-page=games] .page-content{animation:none!important;transform:none!important}
+.game-stage{height:clamp(580px,75dvh,860px)}.game-builder[data-focus=true] .game-controls{display:none}.game-builder[data-focus=true] .game-layout{grid-template-columns:minmax(0,1fr)}.game-builder[data-focus=true] .game-stage{height:calc(100dvh - 190px);min-height:560px}.game-actions strong{flex:1;min-width:150px}.game-actions>div{justify-content:flex-end}.game-stage iframe{min-width:0}
+@media(max-width:540px){.game-stage{height:650px}.game-builder[data-focus=true] .game-stage{height:calc(100dvh - 160px);min-height:500px}.game-actions>div{justify-content:flex-start}}
