@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Snake Game</title>
+<style>
+html,body{margin:0;padding:0;height:100%;background:#111;color:#fff;font-family:sans-serif;overflow:hidden}
+#gameContainer{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;width:100%}
+h1{margin:.5rem;font-size:2rem;text-align:center}
+#info{margin:.5rem;text-align:center}
+#canvas{background:#222;touch-action:none;display:block}
+#controls{
+    position:fixed;
+    bottom:1rem;
+    left:50%;
+    transform:translateX(-50%);
+    display:grid;
+    grid-template-columns:repeat(3,3rem);
+    grid-template-rows:repeat(3,3rem);
+    gap:.5rem;
+    z-index:10;
+}
+.controlBtn{
+    width:3rem;height:3rem;background:#444;border-radius:.5rem;
+    display:flex;align-items:center;justify-content:center;
+    font-size:1.5rem;color:#fff;user-select:none;touch-action:none;
+}
+.controlBtn:active{background:#666}
+.controlBtn[data-dir="up"]{grid-column:2;grid-row:1}
+.controlBtn[data-dir="left"]{grid-column:1;grid-row:2}
+.controlBtn[data-dir="right"]{grid-column:3;grid-row:2}
+.controlBtn[data-dir="down"]{grid-column:2;grid-row:3}
+#overlay{
+    position:fixed;top:0;left:0;right:0;bottom:0;
+    background:rgba(0,0,0,.8);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    z-index:20;
+}
+button{font-size:1rem;padding:.5rem 1rem;margin:.5rem;cursor:pointer}
+@media (prefers-reduced-motion:reduce){
+    #controls{display:none}
+}
+</style>
+</head>
+<body>
+<div id="gameContainer">
+    <h1>Snake</h1>
+    <div id="info">Use arrow keys or touch buttons. Score: <span id="score">0</span></div>
+    <canvas id="canvas" aria-label="Snake game canvas"></canvas>
+</div>
+
+<div id="controls" aria-hidden="true">
+    <div class="controlBtn" data-dir="up">↑</div>
+    <div class="controlBtn" data-dir="left">←</div>
+    <div class="controlBtn" data-dir="right">→</div>
+    <div class="controlBtn" data-dir="down">↓</div>
+</div>
+
+<div id="overlay" hidden>
+    <h1 id="overlayTitle">Game Over</h1>
+    <p>Your score: <span id="finalScore">0</span></p>
+    <button id="restartBtn">Restart</button>
+</div>
+
+<script>
+(() => {
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const overlay = document.getElementById('overlay');
+    const finalScoreEl = document.getElementById('finalScore');
+    const restartBtn = document.getElementById('restartBtn');
+    const controls = document.getElementById('controls');
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const GRID = 20;
+    let cellSize, width, height;
+
+    let snake, food, dir, nextDir, score, interval, acc, lastTime;
+    let running = false, paused = false;
+
+    const initGame = () => {
+        snake = [{x:10,y:10}];
+        dir = {x:1,y:0};
+        nextDir = {...dir};
+        placeFood();
+        score = 0;
+        interval = 200; // ms per move
+        acc = 0;
+        lastTime = null;
+        scoreEl.textContent = score;
+        running = true;
+        paused = false;
+        overlay.hidden = true;
+        requestAnimationFrame(loop);
+    };
+
+    const placeFood = () => {
+        const empty = [];
+        for(let y=0;y<GRID;y++){
+            for(let x=0;x<GRID;x++){
+                if(!snake.some(s=>s.x===x && s.y===y)) empty.push({x,y});
+            }
+        }
+        food = empty[Math.floor(Math.random()*empty.length)];
+    };
+
+    const loop = (ts) => {
+        if (!running) return;
+        if (paused) { lastTime = ts; requestAnimationFrame(loop); return; }
+        if (!lastTime) lastTime = ts;
+        const delta = ts - lastTime;
+        lastTime = ts;
+        acc += delta;
+        while (acc >= interval) {
+            update();
+            acc -= interval;
+        }
+        draw();
+        requestAnimationFrame(loop);
+    };
+
+    const update = () => {
+        // prevent reverse
+        if (nextDir.x !== -dir.x || nextDir.y !== -dir.y) dir = nextDir;
+
+        const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
+
+        // wall collision
+        if (head.x < 0 || head.x >= GRID || head.y < 0 || head.y >= GRID) {
+            gameOver(); return;
+        }
+        // self collision
+        if (snake.some(s=>s.x===head.x && s.y===head.y)) {
+            gameOver(); return;
+        }
+
+        snake.unshift(head);
+        if (head.x===food.x && head.y===food.y) {
+            score++;
+            scoreEl.textContent = score;
+            placeFood();
+            if (!prefersReduced) {
+                interval = Math.max(50, interval * 0.95);
+            }
+        } else {
+            snake.pop();
+        }
+    };
+
+    const draw = () => {
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        // food
+        ctx.fillStyle = '#e33';
+        ctx.fillRect(food.x*cellSize, food.y*cellSize, cellSize, cellSize);
+        // snake
+        ctx.fillStyle = '#0f0';
+        snake.forEach(seg=> {
+            ctx.fillRect(seg.x*cellSize, seg.y*cellSize, cellSize, cellSize);
+        });
+    };
+
+    const gameOver = () => {
+        running = false;
+        finalScoreEl.textContent = score;
+        overlay.hidden = false;
+    };
+
+    const resizeCanvas = () => {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const size = Math.min(rect.width, rect.height);
+        canvas.width = size;
+        canvas.height = size;
+        cellSize = size / GRID;
+    };
+
+    const setDirection = (dx,dy) => { nextDir = {x:dx,y:dy}; };
+
+    window.addEventListener('keydown', e=>{
+        if (!running) return;
+        switch(e.key){
+            case 'ArrowUp':    setDirection(0,-1); break;
+            case 'ArrowDown':  setDirection(0,1);  break;
+            case 'ArrowLeft':  setDirection(-1,0); break;
+            case 'ArrowRight': setDirection(1,0);  break;
+            case ' ': paused = !paused; break;
+        }
+    });
+
+    const controlHandler = e=>{
+        if (!running) return;
+        const btn = e.target.closest('.controlBtn');
+        if (!btn) return;
+        const d = btn.dataset.dir;
+        if (d==='up') setDirection(0,-1);
+        else if (d==='down') setDirection(0,1);
+        else if (d==='left') setDirection(-1,0);
+        else if (d==='right') setDirection(1,0);
+    };
+    controls.addEventListener('click', controlHandler);
+    controls.addEventListener('pointerdown', e=>{ e.preventDefault(); controlHandler(e); });
+
+    restartBtn.addEventListener('click', initGame);
+    document.addEventListener('visibilitychange', ()=>{ if (document.hidden) paused = true; });
+    window.addEventListener('resize', resizeCanvas);
+    new ResizeObserver(resizeCanvas).observe(canvas.parentElement);
+
+    resizeCanvas();
+    initGame();
+})();
+</script>
+</body>
+</html>

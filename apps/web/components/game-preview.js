@@ -1,5 +1,10 @@
 // Executable game source is isolated in an opaque-origin iframe, never in React.
 export function prepareGame(source) {
+  if (source.includes('const GRID = 20;') && source.includes('const initGame = () => {') && source.includes('const loop = (ts) => {')) {
+    source = source.replace('const GRID = 20;', 'const GRID = 20; let prismFrameId=null;')
+      .replace('const initGame = () => {', 'const initGame = () => { if(prismFrameId!==null)cancelAnimationFrame(prismFrameId);')
+      .replaceAll('requestAnimationFrame(loop)', 'prismFrameId=requestAnimationFrame(loop)');
+  }
   // Repair the exact legacy generator defects without rewriting unrelated games.
   source = source.replace('ctx.fillText(v,r*cellSize+cellSize/2,c*cellSize+cellSize/2)', 'ctx.fillText(v,c*cellSize+cellSize/2,r*cellSize+cellSize/2)')
     .replace('const x=Math.floor((e.clientX-rect.left)/cellSize);const y=Math.floor((e.clientY-rect.top)/cellSize);return y*3+x;', 'const x=Math.floor((e.clientX-rect.left-canvas.clientLeft)*canvas.width/canvas.clientWidth/cellSize);const y=Math.floor((e.clientY-rect.top-canvas.clientTop)*canvas.height/canvas.clientHeight/cellSize);if(x<0||x>2||y<0||y>2)return -1;return y*3+x;')
@@ -22,10 +27,12 @@ export function prepareGame(source) {
     else script.setAttribute('nonce',nonce);
   }
   const sizing = doc.createElement('style');
+  // Author display:flex/grid rules must not defeat semantic hidden states.
   sizing.textContent = 'html[data-prism-fullscreen=true],html[data-prism-fullscreen=true] body{width:100%;min-height:100dvh;margin:0;box-sizing:border-box}html[data-prism-fullscreen=true] #gameContainer{max-width:none;width:100%;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center}html[data-prism-fullscreen=true] #gameContainer canvas{width:min(calc(100vw - 32px),calc(100dvh - 220px));height:auto}html[data-prism-fullscreen=true] #game[role=grid]{max-width:none;width:min(calc(100vw - 32px),calc(100dvh - 200px))}';
   const bridge = doc.createElement('script'); bridge.setAttribute('nonce',nonce);
   sizing.textContent += 'body{font-family:system-ui,sans-serif!important}button:not(.cell):not([role=gridcell]){min-height:44px;border:1px solid #42638f!important;border-radius:10px!important;background:#172d4a!important;color:#f0f6ff!important;font:600 14px system-ui!important;padding:10px 16px!important;cursor:pointer}button:focus-visible{outline:3px solid #65b5ff!important;outline-offset:3px}#controls{margin:6px 0!important}#instructions{font-size:13px;margin:4px 0!important}#instructions p{margin:4px!important}#touchControls{gap:6px;margin:8px 0!important}.dirBtn{width:44px!important;height:44px!important;font-size:20px!important;padding:0!important}h1{font-size:clamp(20px,3vw,28px)!important;margin:8px 0!important}canvas{border-radius:12px}';
   bridge.textContent = "window.addEventListener('error',e=>parent.postMessage({type:'prism-game-error',message:String(e.message).slice(0,180)},'*'));window.addEventListener('message',e=>{if(e.source===parent&&e.data&&e.data.type==='prism-preview-size'){document.documentElement.dataset.prismFullscreen=String(e.data.fullscreen===true);requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')));}});window.addEventListener('load',()=>{const c=document.querySelector('canvas');if(!c)return;const resize=()=>{const r=c.getBoundingClientRect();const other=Math.max(0,document.body.scrollHeight-r.height);const ratio=c.width/c.height;const w=Math.max(120,Math.min(innerWidth-32,(innerHeight-other-24)*ratio));c.style.width=w+'px';c.style.height=w/ratio+'px';};resize();window.addEventListener('resize',resize);});";
+  sizing.textContent += '[hidden]{display:none!important}';
   doc.head.append(sizing,bridge);
   const policy = doc.createElement('meta'); policy.httpEquiv='Content-Security-Policy';
   policy.content=`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src data:; media-src 'none'; connect-src 'none'; font-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
