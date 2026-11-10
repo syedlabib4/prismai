@@ -26,6 +26,7 @@ import providers
 import review
 import images
 import slides
+import games
 
 @asynccontextmanager
 async def lifespan(app):
@@ -230,7 +231,7 @@ async def add_project_item(project_id: str, request: Request, context=Depends(wo
     db, owner = context
     data = await body(request)
     kind, item_id = data.get('kind'), data.get('id')
-    collections = {'document': db.documents, 'image': db.images, 'website': db.assets, 'slides': db.assets}
+    collections = {'document': db.documents, 'image': db.images, 'website': db.assets, 'slides': db.assets, 'game': db.assets}
     if kind not in collections or not isinstance(item_id, str):
         fail(400, 'Choose a saved library item.')
     if not await collections[kind].find_one({'_id': item_id, 'owner': owner}, {'_id': 1}):
@@ -245,7 +246,7 @@ async def library(project: str = '', context=Depends(workspace)):
     db, owner = context
     documents = await db.documents.find({'owner': owner}, {'name': 1, 'createdAt': 1}).sort('createdAt', -1).limit(50).to_list(length=50)
     images_list = await db.images.find({'owner': owner}, {'imageAlt': 1, 'createdAt': 1}).sort('createdAt', -1).limit(50).to_list(length=50)
-    websites = await db.assets.find({'owner': owner, 'kind': {'$in': ['website', 'slides']}}, {'name': 1, 'createdAt': 1, 'kind': 1}).sort('createdAt', -1).limit(50).to_list(length=50)
+    websites = await db.assets.find({'owner': owner, 'kind': {'$in': ['website', 'slides', 'game']}}, {'name': 1, 'createdAt': 1, 'kind': 1}).sort('createdAt', -1).limit(50).to_list(length=50)
     items = ([{'id': d['_id'], 'kind': 'document', 'name': mask(d.get('name', 'Document')), 'createdAt': d.get('createdAt')} for d in documents]
         + [{'id': d['_id'], 'kind': 'image', 'name': mask(d.get('imageAlt', 'Generated image')), 'createdAt': d.get('createdAt')} for d in images_list]
         + [{'id': d['_id'], 'kind': d.get('kind', 'website'), 'name': mask(d.get('name', 'Saved item')), 'createdAt': d.get('createdAt')} for d in websites])
@@ -307,6 +308,53 @@ async def save_slides(request: Request, context=Depends(workspace)):
         asset_id = str(uuid.uuid4())
         await db.assets.insert_one({'_id':asset_id, 'owner':owner, 'kind':'slides', 'name':deck['title'], 'deck':deck, 'createdAt':now()})
     return {'id':asset_id}
+
+@app.post('/api/games')
+async def generate_game(request: Request, context=Depends(workspace)):
+    db, owner = context
+    data = await body(request)
+    prompt = mask(text(data.get('prompt'), 4000, 'Describe your game in under 4,000 characters.'))
+    provider = data.get('provider', 'adaptive')
+    if not isinstance(provider, str) or provider != 'adaptive' and not any(p['id'] == provider for p in await providers.model_catalog()):
+        fail(400, 'Choose an available model.')
+    old = None
+    if data.get('id'):
+        old = await db.assets.find_one({'_id': text(data['id'], 80, 'Invalid game.'), 'owner':owner, 'kind':'game'})
+        if not old:
+            fail(404, 'Game not found.')
+    elif await db.assets.count_documents({'owner':owner, 'kind':'game'}) >= 30:
+        fail(409, 'Your game library is full. Delete a saved game first.')
+    await limit(db, owner, 3)
+    html, model = await games.generate(prompt, provider, old.get('html') if old else None)
+    asset = {'_id':old['_id'] if old else str(uuid.uuid4()), 'owner':owner, 'kind':'game',
+        'name':old['name'] if old else prompt[:70], 'html':html, 'model':model,
+        'createdAt':old['createdAt'] if old else now(), 'updatedAt':now(),
+        'versions':(old.get('versions', []) + [{'html':old['html'],'model':old.get('model')}])[-5:] if old else []}
+    await db.assets.update_one({'_id':asset['_id'], 'owner':owner}, {'$set':asset}, upsert=True)
+    return json_response({'asset':{k:v for k,v in asset.items() if k != 'owner'}}, 201)
+
+@app.post('/api/games/{game_id}/undo')
+async def undo_game(game_id: str, context=Depends(workspace)):
+    db, owner = context
+    item = await db.assets.find_one({'_id':game_id,'owner':owner,'kind':'game'})
+    if not item:
+        fail(404, 'Game not found.')
+    versions = item.get('versions', [])
+    if not versions:
+        fail(400, 'No earlier version is available.')
+    previous = versions[-1]
+    update = {'html':previous['html'],'model':previous.get('model'),'versions':versions[:-1],'updatedAt':now()}
+    await db.assets.update_one({'_id':game_id,'owner':owner,'kind':'game'}, {'$set':update})
+    return json_response({'asset':{k:v for k,v in {**item,**update}.items() if k != 'owner'}})
+
+@app.delete('/api/games/{game_id}')
+async def delete_game(game_id: str, context=Depends(workspace)):
+    db, owner = context
+    result = await db.assets.delete_one({'_id':game_id,'owner':owner,'kind':'game'})
+    if not result.deleted_count:
+        fail(404, 'Game not found.')
+    await db.projects.update_many({'owner':owner}, {'$pull':{'items':{'kind':'game','id':game_id}}})
+    return {'ok':True}
 
 @app.post('/api/websites')
 async def generate_website(request: Request, context=Depends(workspace)):

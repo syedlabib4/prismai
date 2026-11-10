@@ -496,10 +496,10 @@ export function Library() {
   return (
     <div className="studio-page">
       <Heading title={ctx.libraryProject?.name || "Library"}>
-        Your saved documents, images, presentations, and website designs.
+        Your saved documents, images, presentations, websites and games.
       </Heading>
       <div className="library-filters">
-        {["all", "document", "image", "website", "slides"].map((kind) => (
+        {["all", "document", "image", "website", "slides", "game"].map((kind) => (
           <button
             key={kind}
             aria-pressed={filter === kind}
@@ -507,7 +507,7 @@ export function Library() {
           >
             {kind === "all"
               ? "All items"
-              : kind === "slides" ? "Presentations" : kind === "website"
+              : kind === "game" ? "Games" : kind === "slides" ? "Presentations" : kind === "website"
                 ? "Websites"
                 : kind === "image"
                   ? "Images"
@@ -539,7 +539,7 @@ export function Library() {
             <span className="library-kind">{item.kind}</span>
             <h3>{item.name}</h3>
             <div className="result-actions">
-              {item.kind === "slides" ? <button onClick={()=>{ctx.setSlideAssetId(item.id);ctx.navigate("slides");}}>Open presentation</button> : item.kind === "document" ? (
+              {item.kind === "game" ? <button onClick={()=>{ctx.setGameAssetId(item.id);ctx.navigate("games");}}>Open game</button> : item.kind === "slides" ? <button onClick={()=>{ctx.setSlideAssetId(item.id);ctx.navigate("slides");}}>Open presentation</button> : item.kind === "document" ? (
                 <button onClick={() => ctx.navigate("knowledge")}>
                   Ask document
                 </button>

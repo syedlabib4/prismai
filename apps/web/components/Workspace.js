@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   ChevronDown,
   Search,
+  Gamepad2,
   Library,
   ChartColumn,
   Monitor,
@@ -44,6 +45,7 @@ import {
   useTask,
 } from "./shared";
 import { Comparison, Knowledge, Environments } from "./modules";
+const GameBuilder = dynamic(() => import("./GameBuilder"), {loading:()=> <p role="status">Loading Game Builder…</p>});
 const SlideBuilder = dynamic(() => import("./SlideBuilder"), {loading:()=> <p role="status">Loading slide editor…</p>});
 import BrandMark from "./BrandMark";
 const Analytics = dynamic(() => import("./analytics"), {loading:()=> <p role="status">Loading data tools…</p>});
@@ -63,6 +65,7 @@ const routes = [
   ["videos", "Video Studio", Film],
   ["slides", "AI Slides", Presentation],
   ["websites", "Website Builder", Globe],
+  ["games", "Game Builder", Gamepad2],
   ["projects", "Projects", Folder],
   ["library", "Library", Files],
   ["knowledge", "Knowledge base", Library],
@@ -95,6 +98,7 @@ export default function Workspace() {
     [review, setReview] = useState(null),
     [analysis, setAnalysis] = useState(null),
     [slideAssetId, setSlideAssetId] = useState(null),
+    [gameAssetId, setGameAssetId] = useState(null),
     [toast, setToast] = useState("");
   const mainRef = useRef(null),
     toastTimer = useRef(null),
@@ -125,7 +129,7 @@ export default function Workspace() {
       setSearchOpen(false); setChatSearch('');
       setAnalysis(null); setComparison([]); setReview(null); setMessages([]);
       setConversationId(null); setLibraryProject(null);
-      setSlideAssetId(null);
+      setSlideAssetId(null); setGameAssetId(null);
       sessionStorage.removeItem("prism-desktop");
       setChatVersion(value => value + 1);
     }
@@ -311,6 +315,7 @@ export default function Workspace() {
     setReview,
     analysis,
     setAnalysis,
+    gameAssetId, setGameAssetId,
     slideAssetId,
     setSlideAssetId,
   };
@@ -320,6 +325,7 @@ export default function Workspace() {
     videos: <CreativeStudio initialTab="video" />,
     slides: <SlideBuilder key={user?.id || user?._id || user?.email || "guest"} />,
     websites: <WebsiteBuilder />,
+    games: <GameBuilder key={user?.id || user?._id || user?.email || "guest"} />,
     projects: <Projects />,
     library: <SavedLibrary />,
     compare: <Comparison />,
