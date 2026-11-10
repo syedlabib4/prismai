@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   api,
+  uploadDocument,
   useApp,
   useTask,
   Heading,
@@ -13,6 +14,7 @@ import {
   number,
 } from "./shared";
 import mask from "../../../dist/privacy.js";
+import Illustration from "./Illustration";
 
 export function Comparison({
   composerQuestion,
@@ -34,6 +36,8 @@ export function Comparison({
     task = useTask(),
     conflictTask = useTask();
   const question = composerQuestion ?? localQuestion;
+  const comparisonMounted = useRef(true);
+  useEffect(()=>{comparisonMounted.current=true;return()=>{comparisonMounted.current=false;};},[]);
   useEffect(() => {
     const show = () => setOpen(true);
     window.addEventListener("prism-choose-models", show);
@@ -74,13 +78,17 @@ export function Comparison({
         setState(
           `Requesting models ${i + 1}–${Math.min(i + 5, selected.length)} of ${selected.length}…`,
         );
-        const data = await api("compare", {
-          question: mask(question),
-          providers: selected.slice(i, i + 5),
-          masking: true,
-        });
-        results.push(...data.results);
-        ctx.setComparison([...results]);
+        await Promise.all(selected.slice(i, i + 5).map(async provider => {
+          try {
+            const data = await api("compare", {question:mask(question), providers:[provider], masking:true});
+            results.push(...data.results);
+          } catch (error) {
+            results.push({ok:false, provider, selection:provider, error:error.message});
+          }
+          if (!comparisonMounted.current) return;
+          ctx.setComparison(selected.flatMap(id => results.filter(r => (r.selection || r.provider) === id)));
+          setState(`Received ${results.length} of ${selected.length} responses…`);
+        }));
       }
       setState(
         `Completed: ${results.filter((r) => r.ok).length}/${selected.length} responses. Errors are shown per model.`,
@@ -295,6 +303,9 @@ export function Knowledge({
     sourcesRef = useRef(null),
     task = useTask(),
     uploadTask = useTask();
+  const uploadController = useRef(null);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  useEffect(()=>()=>uploadController.current?.abort(),[]);
   const question = composerQuestion ?? localQuestion;
   const SourceContainer = embedded ? "dialog" : "div";
   useEffect(() => {
@@ -311,8 +322,14 @@ export function Knowledge({
     onBusyChange?.(task.busy || uploadTask.busy);
   }, [task.busy, uploadTask.busy, onBusyChange]);
   async function upload(files) {
+    const controller = new AbortController();
+    uploadController.current = controller;
     await uploadTask.run(async () => {
+      if (selected.length + files.length > 5) throw Error('You can attach up to five files per message. Deselect a file before adding another.');
       for (const file of files) {
+        if (controller.signal.aborted) return;
+        if (!/\.(txt|md|pdf|docx)$/i.test(file.name)) throw Error('Choose a PDF, DOCX, text, or Markdown document.');
+        setUploadProgress(0);
         setUploadState("Extracting and indexing " + file.name + "…");
         const payload = { name: file.name, allowEmbeddings: embedConsent };
         if (/\.(pdf|docx)$/i.test(file.name)) {
@@ -326,8 +343,11 @@ export function Knowledge({
           if (file.size > 2e6) throw Error("Text must be under 2 MB.");
           payload.text = await file.text();
         }
-        const result = await api("documents", payload);
+        const result = await uploadDocument(payload, controller.signal, value => {setUploadProgress(value);if(value===100)setUploadState('Upload complete. Indexing '+file.name+'…');});
+        if (controller.signal.aborted) return;
+        setUploadProgress(null);
         ctx.setDocs((current) => [result.document, ...current]);
+        setSelected(current => [...current, result.document._id]);
         setUploadState(
           result.warning ||
             "Saved as " +
@@ -339,6 +359,7 @@ export function Knowledge({
         );
       }
     });
+    setUploadProgress(null);
   }
   return (
     <>
@@ -346,7 +367,7 @@ export function Knowledge({
         PDF, DOCX, text, and Markdown ingestion with source excerpts and
         optional semantic indexing.
       </Heading>
-      {embedded && <button className="compare-selection" onClick={() => setSourcesOpen(true)}>{selected.length || ctx.docs.length} documents · Manage attachments</button>}
+      {embedded && <button className="compare-selection" onClick={() => setSourcesOpen(true)}>{selected.length} documents selected · Manage attachments</button>}
       <SourceContainer ref={sourcesRef} className={embedded ? "compare-dialog document-dialog" : ""} onCancel={() => setSourcesOpen(false)} aria-label="Document attachments">
       {embedded && <div className="section-heading"><h2>Your documents</h2><button onClick={() => setSourcesOpen(false)} aria-label="Close document selection">✕</button></div>}
       <section className="panel">
@@ -381,10 +402,12 @@ export function Knowledge({
         <p id="upload-state" className="muted" role="status">
           {uploadTask.error || uploadState}
         </p>
+        {uploadProgress !== null && <div className="upload-progress"><progress max="100" value={uploadProgress} aria-label="Document upload progress"/><span>{uploadProgress}% uploaded</span><button onClick={()=>uploadController.current?.abort()}>Cancel upload</button></div>}
         <div id="files" className="source-list">
           {ctx.docs.map((doc) => (
             <article key={doc._id}>
               <strong>{doc.name}</strong>
+              {doc.preview && <details className="document-preview"><summary>Preview extracted text</summary><p>{doc.preview}</p></details>}
               <small>
                 {doc.indexMode || "keyword"} index
                 {doc.truncated ? " · first 64 chunks only" : ""}
@@ -437,16 +460,17 @@ export function Knowledge({
       <section className="panel">
         <h3>Document question answering</h3>
         <p className="muted">
-          Choose sources below, or leave all unselected to search your
-          workspace.
+          Choose the documents to use for this question. Other saved files are not included.
         </p>
         <div id="source-selection" className="source-options">
+          <p className="tiny" role="status">{selected.length} of 5 attachments selected</p>
           {ctx.docs.length ? (
             ctx.docs.map((doc) => (
               <label key={doc._id}>
                 <input
                   type="checkbox"
                   checked={selected.includes(doc._id)}
+                  disabled={!selected.includes(doc._id) && selected.length >= 5}
                   onChange={(e) =>
                     setSelected(
                       e.target.checked
@@ -487,7 +511,7 @@ export function Knowledge({
           selected AI provider.
         </label>
       </section>
-      {embedded && <div className="compare-dialog-footer"><span>Choose documents, then ask in chat.</span><button className="primary" disabled={!ctx.docs.length || !qaConsent || uploadTask.busy} onClick={() => setSourcesOpen(false)}>Use documents</button></div>}
+      {embedded && <div className="compare-dialog-footer"><span>Choose documents, then ask in chat.</span><button className="primary" disabled={!selected.length || !qaConsent || uploadTask.busy} onClick={() => setSourcesOpen(false)}>Use documents</button></div>}
       </SourceContainer>
       <section className="document-results">
         <button
@@ -500,6 +524,7 @@ export function Knowledge({
             task.run(async () => {
               if (!qaConsent)
                 throw Error("Approve sending retrieved excerpts first.");
+              if (!selected.length) throw Error("Select at least one document for this question.");
               setAnswer(
                 await api("knowledge/ask", {
                   question: mask(question),
@@ -739,6 +764,11 @@ export function Environments() {
     [session, setSession] = useState(null),
     task = useTask();
   const mounted = useRef(true);
+  const [clock, setClock] = useState(Date.now());
+  useEffect(()=>{const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer);},[]);
+  useEffect(()=>{
+    if(session && new Date(session.expiresAt).getTime()<=clock){setSession(null);sessionStorage.removeItem('prism-desktop');refresh();}
+  },[clock,session]);
   async function refresh() {
     try {
       await api("session", {});
@@ -748,7 +778,7 @@ export function Environments() {
         if (data.origin) setSession(current => {
           let matches = false;
           try { matches = !current || new URL(current.url).origin === new URL(data.origin).origin; } catch {}
-          if (!matches) {
+          if (!matches || data.ownSessionActive === false) {
             sessionStorage.removeItem("prism-desktop");
             return null;
           }
@@ -768,7 +798,9 @@ export function Environments() {
       if (saved && new Date(saved.expiresAt) > new Date()) setSession(saved);
     } catch {}
     refresh();
+    const timer = setInterval(refresh, 15000);
     return () => {
+      clearInterval(timer);
       mounted.current = false;
     };
   }, []);
@@ -816,16 +848,16 @@ export function Environments() {
       <Heading title="Your Linux desktop, in the browser.">
         Launch an isolated workspace without installing Linux on your device.
       </Heading>
-      <p id="gateway-status" className="notice" role="status">
+      <div className="os-capacity-bar"><p id="gateway-status" className="notice" role="status">
         {!status
           ? "Checking desktop availability…"
           : !status.configured
             ? "Linux hosting is not configured."
             : !status.online
               ? "The Linux host is offline or starting. Please try again shortly."
-              : `Linux host connected · ${status.active} of ${status.capacity} session slots in use.`}
-      </p>
-      <button disabled={task.busy} onClick={refresh}>Refresh availability</button>
+              : `${Math.max(0, status.capacity-status.active)} of ${status.capacity} desktops available`}
+      </p><span className="os-sharing-note">Separate desktops · Shared server capacity</span></div>
+      <button className="os-refresh" disabled={task.busy} onClick={refresh}>Refresh availability</button>
       <div className="cols">
         {[
           ["ubuntu", "Ubuntu XFCE"],
@@ -833,22 +865,24 @@ export function Environments() {
         ].map(([id, name]) => {
           const available = status?.online && status.templates.includes(id);
           return (
-            <section className="panel" key={id}>
+            <section className="panel os-template-card" key={id}>
+              <Illustration name={"os-" + id} compact />
               <h3>{name}</h3>
+              <div className="os-resource-chips"><span>{status?.sessionMinutes || 30} min</span><span>{status?.memoryMB ? number(status.memoryMB / 1024) : '1'} GB RAM</span><span>{status?.cpus || 1} CPU</span></div>
               <p className="muted">
-                One-hour session · 2 GB memory · 1 CPU. Files are temporary.
-                Internet access inside the desktop is disabled.
+                Your own temporary desktop. Files are cleared when the session ends.
+                Internet access is disabled. Closing the desktop tab ends the session after a 20-second reconnect window.
               </p>
               <button
                 className="primary"
                 data-launch-os={id}
-                disabled={!available || task.busy || (!session && status.active >= status.capacity)}
+                disabled={!available || task.busy || (session && session.template !== id) || (!session && status.active >= status.capacity)}
                 onClick={() => launch(id)}
               >
-                {task.busy ? "Starting desktop…" : "Launch desktop ↗"}
+                {task.busy ? "Starting desktop…" : session ? session.template === id ? "Open your desktop ↗" : "End current desktop first" : status?.online && status.active >= status.capacity ? "All desktops busy" : "Launch desktop ↗"}
               </button>
               <p className="tiny">
-                {available ? "Ready to launch." : "Not available on this host."}
+                {session ? "End your current session before choosing another template." : available ? status.active >= status.capacity ? "Both slots are shared across Ubuntu and Alpine. Try again when someone finishes." : id === 'alpine' ? "Lightweight choice for terminal and file tasks." : "Best for lightweight desktop testing." : "Not available on this host."}
               </p>
             </section>
           );
@@ -862,6 +896,7 @@ export function Environments() {
           style={{ marginTop: 20 }}
         >
           <h3>Your desktop is ready</h3>
+          <p className="session-countdown" role="timer">{Math.max(0,Math.ceil((new Date(session.expiresAt).getTime()-clock)/60000))} minutes remaining</p>
           <p className="muted">
             Expires {new Date(session.expiresAt).toLocaleString()}. Its private
             link grants access until expiry.
@@ -886,11 +921,6 @@ export function Environments() {
       {task.error && (
         <button onClick={() => task.run(stop)}>End any existing session</button>
       )}
-      <p className="tiny">
-        Each desktop is a temporary workspace with a one-hour limit. End your
-        session when finished to free its slot. Availability follows the host's
-        running schedule; shutting down the host disconnects active desktops.
-      </p>
     </>
   );
 }

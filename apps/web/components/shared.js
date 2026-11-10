@@ -2,12 +2,59 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
+import {unsafeURL} from "../../../dist/url-safety.js";
 export const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
+export function uploadDocument(body, signal, onProgress) {
+  return new Promise((resolve,reject)=>{
+    const xhr = new XMLHttpRequest();
+    const abort = ()=>xhr.abort();
+    xhr.open('POST','/api/documents');
+    xhr.setRequestHeader('Content-Type','application/json');
+    xhr.timeout=90000;
+    xhr.upload.onprogress=e=>{if(e.lengthComputable)onProgress(Math.round(e.loaded/e.total*100));};
+    const cleanup=()=>signal.removeEventListener('abort',abort);
+    xhr.onload=()=>{cleanup();try{const data=JSON.parse(xhr.responseText);if(xhr.status>=200&&xhr.status<300)resolve(data);else reject(Error(data.error||'Upload failed.'));}catch{reject(Error('Upload interrupted. Please retry.'));}};
+    xhr.onerror=()=>{cleanup();reject(Error('Upload failed. Check your connection.'));};
+    xhr.ontimeout=()=>{cleanup();reject(Error('Upload timed out. Please retry.'));};
+    xhr.onabort=()=>{cleanup();reject(new DOMException('Upload cancelled','AbortError'));};
+    signal.addEventListener('abort',abort,{once:true});
+    if(signal.aborted){cleanup();reject(new DOMException('Upload cancelled','AbortError'));return;}
+    xhr.send(JSON.stringify(body));
+  });
+}
+export async function streamChat(body, signal, onDelta) {
+  const response = await fetch('/api/chat/stream', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body), signal});
+  if (!response.ok) {
+    const data = await response.json().catch(()=>({}));
+    throw Error(data.error || 'Unable to start response. Please retry.');
+  }
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let buffer = '', answer;
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      buffer += decoder.decode(value, {stream:!done});
+      let newline;
+      while ((newline = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0,newline); buffer=buffer.slice(newline+1);
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.type === 'delta') onDelta(event.text);
+        if (event.type === 'error') throw Error(event.error);
+        if (event.type === 'done') answer=event.answer;
+      }
+      if (done) break;
+    }
+  } finally { reader.releaseLock(); }
+  if (!answer) throw Error('Response interrupted. Please retry.');
+  return answer;
+}
 export async function api(path, body, method) {
   const response = await fetch("/api/" + path, {
     method: method || (body === undefined ? "GET" : "POST"),
     credentials: "same-origin",
+    signal: AbortSignal.timeout(90000),
     headers: { "Content-Type": "application/json" },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
@@ -86,6 +133,14 @@ export function Rich({ text }) {
     const template = document.createElement("template");
     template.innerHTML = clean;
     template.content.querySelectorAll("a").forEach((a) => {
+      if (unsafeURL(a.getAttribute('href'))) {
+        const blocked = document.createElement('span');
+        blocked.textContent = a.textContent + ' (link blocked)';
+        blocked.className = 'blocked-link';
+        blocked.title = 'This link failed PrismAI URL safety checks.';
+        a.replaceWith(blocked);
+        return;
+      }
       a.target = "_blank";
       a.rel = "noopener noreferrer";
       a.referrerPolicy = "no-referrer";

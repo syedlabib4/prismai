@@ -1,6 +1,6 @@
 """Dedicated-host Linux desktop gateway. Not a Vercel Function.
 
-Desktop URLs are one-hour bearer capabilities. Docker access is restricted to
+Desktop URLs are time-limited bearer capabilities. Docker access is restricted to
 this trusted gateway; never mount the socket into a desktop container.
 """
 import asyncio
@@ -21,6 +21,7 @@ import websockets
 from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from session_presence import SessionPresence
 
 TOKEN = os.environ.get("OS_GATEWAY_TOKEN", "")
 ORIGIN = os.environ.get("PUBLIC_ORIGIN", "").rstrip("/")
@@ -28,6 +29,8 @@ if len(TOKEN) < 32 or TOKEN.startswith("replace-") or not ORIGIN.startswith("htt
     raise RuntimeError("Configure a strong OS_GATEWAY_TOKEN and HTTPS PUBLIC_ORIGIN")
 IMAGES = {"ubuntu": os.environ.get("UBUNTU_IMAGE", "lscr.io/linuxserver/webtop:ubuntu-xfce"), "alpine": os.environ.get("ALPINE_IMAGE", "lscr.io/linuxserver/webtop:latest")}
 LIMIT = min(10, max(1, int(os.environ.get("MAX_SESSIONS", "2"))))
+MEMORY_MB = min(8192, max(512, int(os.environ.get("SESSION_MEMORY_MB", "1024"))))
+SESSION_MINUTES = min(120, max(10, int(os.environ.get("SESSION_MINUTES", "30"))))
 client = docker.from_env()
 os.makedirs("/state", exist_ok=True)
 state = sqlite3.connect("/state/sessions.sqlite", check_same_thread=False)
@@ -35,6 +38,16 @@ state.row_factory = sqlite3.Row
 state.execute("CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, owner TEXT, capability_hash TEXT, password TEXT, container TEXT, network TEXT, expires REAL)")
 state.commit()
 lock = asyncio.Lock()
+
+async def end_disconnected(sid):
+    async with lock:
+        if presence.connections.get(sid):
+            return
+        row = state.execute('SELECT * FROM sessions WHERE id = ?', (sid,)).fetchone()
+        if row:
+            await asyncio.to_thread(remove, row)
+
+presence = SessionPresence(end_disconnected, grace=20)
 
 
 def remove(row):
@@ -73,6 +86,7 @@ async def reaper():
 @asynccontextmanager
 async def lifespan(app):
     for row in state.execute("SELECT * FROM sessions WHERE expires > ?", (time.time(),)).fetchall():
+        presence.watch(row['id'], delay=90)
         try:
             client.networks.get(row["network"]).connect(os.environ.get("GATEWAY_CONTAINER", "prism-os-gateway"))
         except docker.errors.APIError:
@@ -80,6 +94,7 @@ async def lifespan(app):
     task = asyncio.create_task(reaper())
     yield
     task.cancel()
+    await presence.close()
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -98,7 +113,11 @@ async def status(request: Request):
                 available.append(template)
             except docker.errors.ImageNotFound:
                 pass
-        return {"templates": available, "capacity": LIMIT, "active": state.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]}
+        result = {"templates": available, "capacity": LIMIT, "active": state.execute("SELECT COUNT(*) FROM sessions").fetchone()[0], "memoryMB": MEMORY_MB, "cpus": 1, "sessionMinutes": SESSION_MINUTES, "disconnectGraceSeconds": 20}
+        owner = request.query_params.get('owner')
+        if owner:
+            result['ownSessionActive'] = bool(state.execute('SELECT 1 FROM sessions WHERE owner = ? AND expires > ?', (owner,time.time())).fetchone())
+        return result
 
 
 class Launch(BaseModel):
@@ -144,15 +163,15 @@ async def launch(data: Launch, request: Request):
             await asyncio.to_thread(network.connect, os.environ.get("GATEWAY_CONTAINER", "prism-os-gateway"))
             container = await asyncio.to_thread(
                 client.containers.run, IMAGES[data.template], detach=True, name="prism-desktop-" + sid,
-                network=network.name, mem_limit="2g", memswap_limit="2g", nano_cpus=1_000_000_000,
+                network=network.name, mem_limit=f"{MEMORY_MB}m", memswap_limit=f"{MEMORY_MB}m", nano_cpus=1_000_000_000,
                 pids_limit=512, shm_size="512m", cap_drop=["ALL"],
                 log_config=docker.types.LogConfig(type="json-file", config={"max-size": "10m", "max-file": "2"}),
                 cap_add=["CHOWN", "SETUID", "SETGID", "DAC_OVERRIDE", "FOWNER", "KILL"],
                 security_opt=["no-new-privileges:true"],
                 environment={"PUID": "1000", "PGID": "1000", "TZ": "UTC", "SUBFOLDER": prefix, "CUSTOM_USER": "prism", "PASSWORD": password, "TITLE": "PrismAI isolated desktop"},
-                labels={"prismai.managed": "true", "prismai.expires": str(time.time() + 3600)},
+                labels={"prismai.managed": "true", "prismai.expires": str(time.time() + SESSION_MINUTES * 60)},
             )
-            expires = time.time() + 3600
+            expires = time.time() + SESSION_MINUTES * 60
             state.execute("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?)", (sid, data.owner, hashlib.sha256(capability.encode()).hexdigest(), password, container.name, network.name, expires))
             state.commit()
         except Exception:
@@ -174,6 +193,7 @@ async def launch(data: Launch, request: Request):
             except httpx.HTTPError:
                 pass
             await asyncio.sleep(1)
+    presence.watch(sid, delay=90)
     return {"url": ORIGIN + prefix, "expiresAt": datetime.fromtimestamp(expires, timezone.utc).isoformat()}
 
 
@@ -230,9 +250,12 @@ async def desktop_socket(sid: str, capability: str, path: str, socket: WebSocket
         target += "?" + socket.url.query
     auth = "Basic " + base64.b64encode(("prism:" + row["password"]).encode()).decode()
     protocols = [p.strip() for p in socket.headers.get("sec-websocket-protocol", "").split(",") if p.strip()]
+    tracked = False
     try:
         async with websockets.connect(target, additional_headers={"Authorization": auth}, origin=ORIGIN, subprotocols=protocols or None, max_size=8388608) as upstream:
             await socket.accept(subprotocol=upstream.subprotocol)
+            presence.connected(sid)
+            tracked = True
             async def inbound():
                 while time.time() < row["expires"]:
                     message = await socket.receive()
@@ -258,3 +281,6 @@ async def desktop_socket(sid: str, capability: str, path: str, socket: WebSocket
             await socket.close(code=1011)
         except RuntimeError:
             pass
+    finally:
+        if tracked:
+            presence.disconnected(sid)

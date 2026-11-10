@@ -8,6 +8,8 @@ services:
       PUBLIC_ORIGIN: https://${DESKTOP_HOST:?Set a desktop hostname}
       GATEWAY_CONTAINER: prism-os-gateway
       MAX_SESSIONS: ${MAX_SESSIONS:-1}
+      SESSION_MEMORY_MB: ${SESSION_MEMORY_MB:-1024}
+      SESSION_MINUTES: ${SESSION_MINUTES:-30}
       UBUNTU_IMAGE: ${UBUNTU_IMAGE:-lscr.io/linuxserver/webtop:ubuntu-xfce}
       ALPINE_IMAGE: ${ALPINE_IMAGE:-lscr.io/linuxserver/webtop:latest}
     logging:

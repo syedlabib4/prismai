@@ -9,6 +9,7 @@ from xml.etree import ElementTree
 from pypdf import PdfReader
 from core import fail, mask, now
 import providers
+from content_policy import validate_urls, attachments
 
 def chunks(text, page=1):
     return [{'page': page, 'text': text[start:start + 1000], 'offset': start} for start in range(0, min(len(text), 64000), 850)]
@@ -72,6 +73,7 @@ async def prepare(data):
         parts = chunks(text)
     if not text.strip():
         fail(400, 'No readable text found.')
+    validate_urls(text)
     text = mask(text)
     parts = [{**part, "text": mask(part["text"])} for part in parts]
     parts, warning, vectors = parts[:64], None, None
@@ -115,7 +117,11 @@ async def ask(db, owner, data):
         fail(400, 'Enter a question under 4,000 characters.')
     if data.get('consent') is not True:
         fail(400, 'Approve sending retrieved excerpts to the selected AI provider.')
-    result = await retrieve(db, owner, mask(question), data.get('documents'))
+    selected = attachments(data.get('documents'), required=True)
+    if not selected:
+        fail(400, 'Select between one and five attachments for this question.')
+    validate_urls(question)
+    result = await retrieve(db, owner, mask(question), selected)
     if not result['sources']:
         return {**result, 'text': 'No sufficiently relevant passages were found. Add an approved document or refine your question.', 'provider': None, 'citations': []}
     context = '\n\n'.join(f'[{s["id"]}] {s["name"]}, page {s["page"]}, chunk {s["chunk"]}\n{s["text"]}' for s in result['sources'])

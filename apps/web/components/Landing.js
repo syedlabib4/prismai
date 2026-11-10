@@ -1,91 +1,54 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import BrandMark from "./BrandMark";
-import { ArrowUpRight, ArrowRight, Check, ShieldCheck, Files, ChartColumn, Monitor, ArrowLeftRight, Sparkles, Plus } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ArrowLeftRight, Plus, Menu, X, Sparkles, ShieldCheck, FileText, ChartColumn, Monitor, Presentation, Globe, Folder, MessageSquare, Check, Mic } from "lucide-react";
+import "./landing.css";
 
-const workflows = [
-  { icon: ArrowLeftRight, title: "See another perspective.", text: "Ask several models the same question. Read their responses together and inspect the differences.", route: "compare", kind: "comparison" },
-  { icon: Files, title: "Bring your own evidence.", text: "Ask questions about approved documents, then follow citations back to the retrieved passages.", route: "knowledge", kind: "documents" },
-  { icon: ChartColumn, title: "Make sense of your data.", text: "Upload a dataset, choose what to measure, and explore charts alongside computed statistics.", route: "analytics", kind: "chart" },
-  { icon: ShieldCheck, title: "Review before you rely.", text: "Mask sensitive inputs and use calculation checks and source review to examine important answers.", route: "verification", kind: "review" },
+const demos = {
+  Compare: { question: "Help me plan a launch for my small business.", names: ["Groq", "Mistral"], answers: ["Start with one audience and one clear offer. Test your message with a small group before you launch.", "Build a simple launch page, collect early feedback, and choose a launch date you can support."], note: "Two perspectives. Choose the response you want to continue with." },
+  Documents: { question: "What are the next steps in this project brief?", names: ["Project brief.pdf", "Answer with sources"], answers: ["Phase 1: Interview customers and agree on the scope. Phase 2: Build a prototype for review.", "Begin with customer interviews, then use the findings to define your prototype. Source: Project brief, passage [1]."], note: "Attach a document from the + menu. Follow citations back to its text." },
+  Data: { question: "Compare monthly sales and highlight the strongest month.", names: ["Sales overview", "Computed summary"], answers: ["January · 42   February · 58   March · 51   April · 76", "April has the highest sales in this example: 76. Total across the four months: 227."], note: "Upload your table, choose a measure, and inspect the chart and calculations." },
+};
+const tools = [
+  { title: "Creative Studio", description: "Generate images from a prompt, then turn a still into a short motion clip.", image: "creative", route: "images", tag: "IMAGES & MOTION", icon: Sparkles },
+  { title: "AI Slides", description: "Build a deck from your brief. Edit the slides and export an editable PowerPoint.", image: "slides", route: "slides", tag: "BRIEF TO PRESENTATION", icon: Presentation },
+  { title: "Website Builder", description: "Describe the page you need. Preview the design and download its HTML.", image: "projects", route: "websites", tag: "IDEA TO WEB PAGE", icon: Globe },
 ];
-
-function ProductPreview() {
-  return (
-    <div className="product-preview" aria-label="Illustrative PrismAI model comparison">
-      <div className="preview-sidebar">
-        <div className="preview-brand"><BrandMark size={24} /> PrismAI</div>
-        <span className="preview-new"><Plus size={14} /> New conversation</span>
-        <span className="preview-selected"><ArrowLeftRight size={14} /> Compare models</span>
-        <span><Files size={14} /> My documents</span>
-        <span><ChartColumn size={14} /> Analytics</span>
-        <span><ShieldCheck size={14} /> Verification</span>
-      </div>
-      <div className="preview-workspace">
-        <div className="preview-toolbar"><span><Sparkles size={14} /> Model comparison</span><small>Illustrative example</small></div>
-        <div className="preview-question">How should I evaluate a multi-model AI system?</div>
-        <div className="preview-responses">
-          <article><div><span className="model-mark">A</span> Response A</div><p>Compare answer accuracy, response time, and cost using the same set of questions.</p><p>Keep a separate test set for the final evaluation.</p></article>
-          <article><div><span className="model-mark second">B</span> Response B</div><p>Include verification precision and recall, then measure how reliably each workflow completes.</p><p>Record failures alongside successful responses.</p></article>
-        </div>
-        <div className="preview-evidence"><ShieldCheck size={17} /><span>Next step<strong>Review claims against your evaluation protocol.</strong></span><ArrowUpRight size={17} /></div>
-        <div className="preview-input">Ask a follow-up question<span>↑</span></div>
-      </div>
-    </div>
-  );
+function Demo() {
+  const [mode, setMode] = useState("Compare");
+  const demo = demos[mode];
+  return <div className="lp-demo">
+    <aside aria-hidden="true"><div className="lp-demo-brand"><BrandMark size={23}/>PrismAI</div><span className="lp-demo-new"><Plus size={14}/> New conversation</span>{[[MessageSquare,"Chat"],[Sparkles,"Creative Studio"],[Presentation,"AI Slides"],[Globe,"Website Builder"],[Folder,"Projects"]].map(([Icon,label])=><span key={label}><Icon size={15}/>{label}</span>)}</aside>
+    <div className="lp-demo-main"><div className="lp-demo-top"><span><ArrowLeftRight size={16}/> Explore the workspace</span><small>Interactive example</small></div>
+      <div className="lp-demo-question">{demo.question}</div><div className="lp-demo-answers" key={mode}>{demo.names.map((name,i)=><article key={name}><header><span className="lp-model-dot">{name[0]}</span><strong>{name}</strong><Check size={14}/></header><p>{demo.answers[i]}</p></article>)}</div>
+      <p className="lp-demo-note" aria-live="polite">{demo.note}</p><div className="lp-demo-composer" aria-hidden="true"><Plus size={17}/><span>Ask a follow-up question…</span><Mic size={16}/><ArrowRight size={19}/></div>
+      <div className="lp-demo-tabs" aria-label="Explore workspace examples">{Object.keys(demos).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{m}</button>)}</div>
+    </div></div>;
 }
-
-function WorkflowVisual({ kind }) {
-  if (kind === "comparison") return <div className="workflow-visual mini-compare"><span className="mini-prompt">One question</span><div>{["Model A", "Model B", "Model C"].map((m) => <div className="mini-response" key={m}><strong>{m}</strong><i /><i /><i /></div>)}</div><p><ArrowLeftRight size={14} /> Compare the reasoning</p></div>;
-  if (kind === "documents") return <div className="workflow-visual document-visual"><div className="document-sheet"><Files size={26} /><strong>Project notes.pdf</strong><i /><i /><i /></div><div className="citation-card"><span>Source passage · [1]</span><p>The launch plan includes a review of the source material.</p><Check size={16} /></div></div>;
-  if (kind === "chart") return <div className="workflow-visual chart-visual"><div className="chart-caption"><span>Monthly sales · example</span><strong>Explore the trend</strong></div><div className="demo-bars">{[36,52,45,66,59,82,95].map((h,i)=><div key={i} style={{"--bar-height":h+"%"}} />)}</div><div className="chart-months"><span>Jan</span><span>Apr</span><span>Jul</span></div></div>;
-  return <div className="workflow-visual review-visual"><div><span>Input privacy</span><strong>Mask sensitive text</strong><ShieldCheck size={22} /></div><div><span>Calculation check</span><strong>17 × 23 = 391</strong><Check size={22} /></div><div><span>Source review</span><strong>Inspect cited passages</strong><Files size={22} /></div></div>;
+function PrismIllustration() {
+  return <div className="lp-prism-art" aria-label="One prompt connects to models, documents, and creative tools" role="img">
+    <svg viewBox="0 0 600 540" fill="none" aria-hidden="true"><defs><linearGradient id="lp-face" x1="170" y1="150" x2="420" y2="400" gradientUnits="userSpaceOnUse"><stop stopColor="#b5e5ff" stopOpacity=".85"/><stop offset=".46" stopColor="#2589ff" stopOpacity=".22"/><stop offset="1" stopColor="#0862ef" stopOpacity=".7"/></linearGradient><linearGradient id="lp-ray"><stop stopColor="#4aaaff" stopOpacity="0"/><stop offset="1" stopColor="#80d5ff"/></linearGradient></defs><g stroke="#3974ba" strokeOpacity=".3"><ellipse cx="300" cy="280" rx="230" ry="175"/><ellipse cx="300" cy="280" rx="175" ry="230" transform="rotate(35 300 280)"/><path d="M0 280h600M300 0v540" strokeDasharray="3 9"/></g><path className="lp-light-ray" d="M0 282h227m116-25 250-135M343 282l257 5M343 303l242 143" stroke="url(#lp-ray)" strokeWidth="2"/><g className="lp-prism-float"><path d="m300 115 132 211-132 95-133-95Z" fill="url(#lp-face)" stroke="#91ceff" strokeWidth="1.2"/><path d="m300 115 1 197 131 14-132 95-133-95 134-14" fill="url(#lp-face)" stroke="#88c9ff" strokeOpacity=".75"/><path d="m167 326 134-14-1 109" stroke="#e0f4ff" strokeOpacity=".8"/></g><circle cx="301" cy="281" r="5" fill="#d6f5ff"/></svg>
+    <span className="lp-orbit-label lp-orbit-one"><MessageSquare size={17}/> Multiple models</span><span className="lp-orbit-label lp-orbit-two"><FileText size={17}/> Your sources</span><span className="lp-orbit-label lp-orbit-three"><Sparkles size={17}/> Creative tools</span><span className="lp-art-caption">ONE CONNECTED WORKSPACE</span>
+  </div>;
 }
-
 export default function Landing() {
-  useEffect(() => {
-    const oldRoutes = ["workspace","compare","knowledge","analytics","privacy","verification","environments"];
-    if (oldRoutes.includes(location.hash.slice(1))) location.replace("/chat/" + location.hash);
-    const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
-      if (entry.isIntersecting) { entry.target.classList.add("revealed"); observer.unobserve(entry.target); }
-    }), { threshold: .12 });
-    document.querySelectorAll(".marketing-reveal").forEach((node) => observer.observe(node));
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <div className="marketing">
-      <nav className="marketing-nav" aria-label="Main navigation">
-        <a className="marketing-brand" href="/" aria-label="PrismAI home"><BrandMark /><span className="prism-wordmark">PrismAI</span></a>
-        <div className="marketing-links"><a href="#workflows">Workflows</a><a href="#approach">Our approach</a><a href="#questions">FAQs</a></div>
-        <a className="marketing-cta" href="/chat/">Open workspace <ArrowUpRight size={16} /></a>
-      </nav>
-      <main className="marketing-main">
-        <section className="marketing-hero">
-          <div className="marketing-kicker"><span /> A workspace for curious minds</div>
-          <h1>More perspectives.<br /><span>Better questions.</span></h1>
-          <p>Talk to multiple AI models, work with your sources, and explore your data. Give every idea the room to develop.</p>
-          <div className="marketing-actions"><a className="marketing-cta" href="/chat/">Start a conversation <ArrowRight size={18} /></a><a className="marketing-secondary" href="#product">Explore the workspace <span>↓</span></a></div>
-          <div className="hero-product" id="product"><div className="preview-orbit" aria-hidden="true" /><ProductPreview /></div>
-          <div className="provider-strip"><span>Connected through</span>{["Groq","OpenRouter","Mistral","Cloudflare","Google"].map(p=><strong key={p}>{p}</strong>)}</div>
-        </section>
-        <section className="marketing-section" id="workflows">
-          <div className="marketing-section-head marketing-reveal"><span className="marketing-kicker">FROM QUESTION TO UNDERSTANDING</span><h2>A conversation is<br />just the beginning.</h2><p>Move between models, documents, and analysis as your work develops.</p></div>
-          <div className="workflow-grid">{workflows.map(({icon:Icon,...item})=><a className="workflow-card marketing-reveal" href={"/chat/#"+item.route} key={item.route}><WorkflowVisual kind={item.kind}/><div className="workflow-copy"><Icon size={22}/><h3>{item.title}</h3><p>{item.text}</p><span className="workflow-link">Explore workflow <ArrowUpRight size={16}/></span></div></a>)}</div>
-        </section>
-        <section className="approach-section marketing-reveal" id="approach">
-          <div><span className="marketing-kicker">THE PRISM APPROACH</span><h2>Keep the evidence<br />in the conversation.</h2><p>PrismAI brings model selection and answer review into the same workflow, so you can inspect how a response was produced and what supports it.</p><a className="marketing-secondary" href="/chat/#verification">Explore answer verification <ArrowUpRight size={16}/></a></div>
-          <div className="approach-flow">{[["01","Select","Choose a model or use adaptive selection."],["02","Compare","Read multiple perspectives when the task calls for it."],["03","Review","Check calculations and inspect source support."]].map(([n,h,t])=><article key={n}><span>{n}</span><div><h3>{h}</h3><p>{t}</p></div></article>)}</div>
-        </section>
-        <section className="linux-callout marketing-reveal"><Monitor size={32}/><div><h3>Your Linux workspace, a browser tab away.</h3><p>Launch supported desktop templates when a Linux host is connected.</p></div><a className="marketing-secondary" href="/chat/#environments">Explore desktops <ArrowUpRight size={16}/></a></section>
-        <section className="faq-section marketing-reveal" id="questions"><div><span className="marketing-kicker">A FEW THINGS TO KNOW</span><h2>Before you begin.</h2></div><div>{[
-          ["Can I choose which model responds?","Yes. Choose an available model directly, use adaptive selection, or open comparison to request several responses. Availability depends on provider access and quota."],
-          ["How does document Q&A work?","Upload approved documents in the knowledge base. PrismAI retrieves relevant passages and includes citations so you can inspect the source material."],
-          ["What happens to sensitive information?","PrismAI automatically masks supported sensitive text before external model requests. Review what you share and inspect the privacy settings for the active workflow."],
-          ["Does verification guarantee a correct answer?","Verification helps you examine calculations and source support. Model responses and automated reviews can contain errors, so important conclusions need independent checking."]
-        ].map(([q,a])=><details key={q}><summary>{q}<Plus size={17}/></summary><p>{a}</p></details>)}</div></section>
-        <section className="marketing-finale marketing-reveal"><img src="/prism-cinematic.png" alt="" loading="lazy"/><div><span className="marketing-kicker">MAKE ROOM FOR YOUR NEXT IDEA</span><h2>Where will your<br />questions take you?</h2><a className="marketing-cta" href="/chat/">Open PrismAI <ArrowUpRight size={18}/></a></div></section>
-      </main>
-      <footer className="marketing-footer"><a className="marketing-brand" href="/" aria-label="PrismAI home"><BrandMark /><span className="prism-wordmark">PrismAI</span></a><span>Your connected AI workspace</span><a href="/chat/#privacy">Privacy controls</a><a href="/chat/#knowledge">Knowledge base</a></footer>
-    </div>
-  );
+  const [menu, setMenu] = useState(false);
+  useEffect(()=>{
+    if (["workspace","compare","knowledge","analytics","privacy","verification","environments"].includes(location.hash.slice(1))) location.replace("/chat/"+location.hash);
+    const observer = new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add("lp-visible");observer.unobserve(e.target);}}),{threshold:.08});
+    document.querySelectorAll(".lp-reveal").forEach(n=>observer.observe(n));
+    return ()=>observer.disconnect();
+  },[]);
+  return <div className="lp"><a href="#lp-content" className="lp-skip">Skip to content</a>
+    <nav className="lp-nav" aria-label="Main navigation"><a className="lp-brand" href="/" aria-label="PrismAI home"><BrandMark size={34}/><span>PrismAI</span></a><div className={`lp-nav-links ${menu?"is-open":""}`}><a href="#workspace" onClick={()=>setMenu(false)}>Workspace</a><a href="#create" onClick={()=>setMenu(false)}>Create</a><a href="#how" onClick={()=>setMenu(false)}>How it works</a><a href="#faq" onClick={()=>setMenu(false)}>FAQs</a></div><a className="lp-button lp-button-small" href="/chat/">Open PrismAI <ArrowUpRight size={16}/></a><button className="lp-menu" onClick={()=>setMenu(!menu)} aria-label={menu?"Close navigation":"Open navigation"} aria-expanded={menu}>{menu?<X/>:<Menu/>}</button></nav>
+    <main id="lp-content">
+      <section className="lp-hero lp-wrap"><div className="lp-hero-copy"><h1>Think it through.<br/>Then <em>make it real.</em></h1><p>Compare AI answers, work with your files, and create images, slides, and websites. All in one workspace.</p><div className="lp-actions"><a className="lp-button" href="/chat/">Start a conversation <ArrowRight size={18}/></a><a className="lp-text-link" href="#workspace">Take a look inside <span>↓</span></a></div><div className="lp-hero-foot"><ShieldCheck size={16}/><span>Sensitive-text masking built into chat</span></div></div><PrismIllustration/></section>
+      <div className="lp-providers lp-wrap"><span>Connect with models through</span><div>{["Groq","OpenRouter","Mistral","Cloudflare","Google"].map(p=><strong key={p}>{p}</strong>)}</div></div>
+      <section className="lp-section lp-wrap" id="workspace"><div className="lp-section-head lp-reveal"><div><span className="lp-eyebrow">01 / THE WORKSPACE</span><h2>A second opinion.<br/>Without a second tab.</h2></div><p>Ask once. Read responses side by side, choose the one that helps, and keep the conversation going.</p></div><div className="lp-reveal"><Demo/></div><div className="lp-detail-row lp-reveal">{[[ArrowLeftRight,"Compare, then choose","Select your models in a popup. Continue with your preferred answer."],[FileText,"Ask about your files","Attach documents from the + menu and inspect cited passages."],[ChartColumn,"Get the numbers right","Explore a table with charts, grouping, and computed statistics."]].map(([Icon,title,text])=><article key={title}><Icon size={21}/><h3>{title}</h3><p>{text}</p></article>)}</div></section>
+      <section className="lp-section lp-create" id="create"><div className="lp-wrap"><div className="lp-section-head lp-reveal"><div><span className="lp-eyebrow">02 / MAKE SOMETHING</span><h2>From the first thought<br/>to the finished draft.</h2></div><p>Your tools are right beside your conversation. Pick a format and start with what you have in mind.</p></div><div className="lp-tools">{tools.map(({title,description,image,route,tag,icon:Icon})=><a href={`/chat/#${route}`} className="lp-tool lp-reveal" key={title}><div className="lp-tool-art"><span>{tag}</span><img src={`/illustrations/${image}.webp`} width="640" height="640" loading="lazy" alt=""/></div><div className="lp-tool-copy"><Icon size={21}/><h3>{title}</h3><p>{description}</p><span className="lp-tool-link">Open {title}<ArrowUpRight size={18}/></span></div></a>)}</div></div></section>
+      <section className="lp-section lp-wrap" id="how"><div className="lp-how lp-reveal"><div><span className="lp-eyebrow">03 / LESS SETUP. MORE DOING.</span><h2>Start with a question.<br/>Keep your work together.</h2><p>Use English, Urdu, or Roman Urdu. Move from a conversation to a draft, and keep saved items in your Library and Projects.</p><a className="lp-text-link" href="/chat/">Find your next step <ArrowRight size={18}/></a></div><ol>{[["Ask or attach","Type a prompt, use voice input where supported, or add a file from the + menu."],["Choose your approach","Let Auto select a model, pick one yourself, or compare several responses."],["Refine and save","Follow up, edit your drafts, and organise saved work into projects."]].map(([title,text],i)=><li key={title}><span>0{i+1}</span><div><h3>{title}</h3><p>{text}</p></div></li>)}</ol></div><a className="lp-linux lp-reveal" href="/chat/#environments"><div className="lp-linux-icon"><Monitor size={32}/></div><div><span className="lp-eyebrow">A DESKTOP, WITHOUT THE INSTALL</span><h3>Linux. In your browser.</h3><p>Launch a temporary Ubuntu or Alpine desktop when the host is available.</p></div><span className="lp-linux-link">Explore desktops <ArrowUpRight size={20}/></span></a></section>
+      <section className="lp-section lp-wrap lp-faq lp-reveal" id="faq"><div><span className="lp-eyebrow">A FEW PRACTICAL DETAILS</span><h2>Before you<br/>jump in.</h2></div><div>{[["Can I choose my own AI model?","Yes. Use Auto for adaptive selection, choose a single model, or select several in Compare. Model access and availability depend on the connected provider."],["What can I upload?","Use the + menu to attach supported documents or datasets. Each upload option shows its accepted formats and size limits."],["How is sensitive information handled?","Supported sensitive text is automatically masked before external model requests. Detection has limits; avoid sharing passwords, API keys, or identity documents."],["What can Creative Studio make?","It generates images from prompts and creates short camera-motion clips from still images. Motion clips are not AI-generated video scenes."],["Can I edit and export my slides?","Yes. You can edit slide content, rewrite a slide with a selected model, and export an editable PowerPoint with speaker notes."]].map(([q,a])=><details key={q}><summary>{q}<Plus size={18}/></summary><p>{a}</p></details>)}</div></section>
+      <section className="lp-final lp-wrap lp-reveal"><div className="lp-final-mark" aria-hidden="true"><BrandMark size={110}/></div><span className="lp-eyebrow">YOUR NEXT IDEA STARTS HERE</span><h2>What are you<br/>working on?</h2><a className="lp-button" href="/chat/">Open your workspace <ArrowRight size={18}/></a></section>
+    </main><footer className="lp-footer lp-wrap"><a className="lp-brand" href="/" aria-label="PrismAI home"><BrandMark size={28}/><span>PrismAI</span></a><span>Think. Compare. Create.</span><a href="#faq">Questions?</a><a href="/chat/">Open workspace <ArrowUpRight size={15}/></a></footer>
+  </div>;
 }

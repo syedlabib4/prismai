@@ -1,7 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   ArrowLeftRight,
+  ChevronDown,
   Library,
   ChartColumn,
   Monitor,
@@ -31,6 +33,7 @@ import {
 import {
   AppContext,
   api,
+  streamChat,
   Notice,
   Rich,
   ModelSelect,
@@ -39,10 +42,11 @@ import {
   useTask,
 } from "./shared";
 import { Comparison, Knowledge, Verification, Environments } from "./modules";
-import SlideBuilder from "./SlideBuilder";
+const SlideBuilder = dynamic(() => import("./SlideBuilder"), {loading:()=> <p role="status">Loading slide editor…</p>});
 import BrandMark from "./BrandMark";
-import Analytics from "./analytics";
+const Analytics = dynamic(() => import("./analytics"), {loading:()=> <p role="status">Loading data tools…</p>});
 import mask from "../../../dist/privacy.js";
+import {blockedLink} from "../../../dist/url-safety.js";
 import {
   WebsiteBuilder,
   VideoStudio,
@@ -95,6 +99,7 @@ export default function Workspace() {
     connectionRequest = useRef(null);
   const accountIdentity = useRef(undefined);
   const chatWork = useRef(new Map());
+  const refreshVersion = useRef(0);
   useEffect(() => {
     chatWork.current.set(conversationId || "draft", {analysis, comparison});
   }, [conversationId, analysis, comparison]);
@@ -104,11 +109,13 @@ export default function Workspace() {
     toastTimer.current = setTimeout(() => setToast(""), 4500);
   }, []);
   const refresh = useCallback(async () => {
+    const version = ++refreshVersion.current;
     const [account, conversations, documents] = await Promise.all([
       api("auth/me"),
       api("conversations"),
       api("documents"),
     ]);
+    if (version !== refreshVersion.current) return;
     const identity = account.user?.id || account.user?._id || account.user?.email || "guest";
     if (accountIdentity.current !== undefined && accountIdentity.current !== identity) {
       chatWork.current.clear();
@@ -483,7 +490,7 @@ export default function Workspace() {
                 {user ? "Personal account" : "Sign in to save your work"}
               </small>
             </span>
-            <span aria-hidden="true">⌄</span>
+            <ChevronDown className="profile-chevron" size={16} aria-hidden="true" />
           </button>
         </div>
       </aside>
@@ -574,6 +581,9 @@ function Home({ initialMode = "auto" } = {}) {
     [workflowBusy, setWorkflowBusy] = useState(false);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const scrollRef = useRef(null);
+  const requestRef = useRef(null);
+  const homeMounted = useRef(true);
+  useEffect(() => { homeMounted.current = true; return () => {homeMounted.current = false; requestRef.current?.abort();}; }, []);
   const actionRef = useRef(null),
     uploadRef = useRef(null),
     speech = useRef(null),
@@ -698,6 +708,7 @@ function Home({ initialMode = "auto" } = {}) {
   }
   async function send() {
     if (busy || !prompt.trim()) return;
+    if (blockedLink(prompt)) {ctx.notify('Remove the suspicious link. Use a direct public HTTPS URL without credentials or executable downloads.');return;}
     speech.current?.abort();
     setListening(false);
     if (workflow) {
@@ -715,8 +726,11 @@ function Home({ initialMode = "auto" } = {}) {
     setPrompt("");
     ctx.setMessages(outgoing);
     ctx.setChatBusy(true);
+    const controller = new AbortController();
+    requestRef.current = controller;
+    let partial = '';
     try {
-      const answer = await api("chat", {
+      const answer = await streamChat({
         messages: outgoing.map(({ role, text, imageId }) => ({
           role,
           text,
@@ -726,7 +740,13 @@ function Home({ initialMode = "auto" } = {}) {
         provider: mode === "text" ? model : "adaptive",
         masking: true,
         conversationId: ctx.conversationId,
+      }, controller.signal, delta => {
+        if (!homeMounted.current || controller.signal.aborted) return;
+        partial += delta;
+        ctx.setMessages([...outgoing, {role:'assistant', text:partial}]);
       });
+      if (!homeMounted.current) return;
+      if (controller.signal.aborted) throw new DOMException('Generation stopped', 'AbortError');
       ctx.setMessages([
         ...outgoing,
         {
@@ -740,9 +760,15 @@ function Home({ initialMode = "auto" } = {}) {
         },
       ]);
       ctx.setConversationId(answer.conversationId);
-      await ctx.refresh();
+      await ctx.refresh().catch(() => ctx.notify('Response received. History could not be refreshed; try again shortly.'));
       if (answer.warning) ctx.notify(answer.warning);
     } catch (error) {
+      if (!homeMounted.current) return;
+      if (error.name === 'AbortError') {
+        ctx.setMessages(partial ? [...outgoing, {role:'assistant', text:partial + '\n\n*Generation stopped.*'}] : outgoing.slice(0,-1));
+        if (!partial) setPrompt(safePrompt);
+        return;
+      }
       setPrompt(outgoing[outgoing.length - 1].text);
       ctx.setMessages(outgoing.slice(0, -1));
       ctx.notify(error.message);
@@ -960,12 +986,14 @@ function Home({ initialMode = "auto" } = {}) {
             </button>
             <button
               className="send"
+              key={ctx.chatBusy ? "stop" : "send"}
               id="send"
-              type="submit"
-              aria-label={workflow ? "Run selected task" : "Send message"}
-              disabled={busy || !prompt.trim()}
+              type={ctx.chatBusy ? "button" : "submit"}
+              aria-label={ctx.chatBusy ? "Stop generating" : workflow ? "Run selected task" : "Send message"}
+              onClick={ctx.chatBusy ? (event) => {event.preventDefault();requestRef.current?.abort();} : undefined}
+              disabled={!ctx.chatBusy && (busy || !prompt.trim())}
             >
-              {busy ? "…" : <ArrowUp size={21} />}
+              {ctx.chatBusy ? "■" : busy ? "…" : <ArrowUp size={21} />}
             </button>
           </div>
         </form>
@@ -992,16 +1020,11 @@ function Home({ initialMode = "auto" } = {}) {
         </div>
 
         {prompt && mask(prompt) !== prompt && (
-          <details className="privacy-preview" open>
-            <summary>
-              Sensitive information detected · protected preview
-            </summary>
-            <p>
-              This redacted text will be sent. Edit your message above if
-              needed.
-            </p>
-            <pre>{mask(prompt)}</pre>
-          </details>
+          <section className="privacy-preview privacy-card" aria-label="Privacy protection">
+            <div className="privacy-card-heading"><span className="privacy-card-icon"><ShieldCheck size={18}/></span><div><strong>Personal details protected</strong><p>Recognised details will be replaced before sending.</p></div><span className="privacy-card-badge">Masking on</span></div>
+            <p className="privacy-card-guidance">{/(?:SECRET|API KEY|PRIVATE KEY|TOKEN) REDACTED/.test(mask(prompt)) ? 'Keep passwords and API keys out of chat. Use placeholders, then enter credentials only in your own secure destination.' : 'Your draft can use placeholders. Fill in your details privately after copying it.'}</p>
+            <details><summary>View protected message</summary><pre>{mask(prompt)}</pre></details>
+          </section>
         )}
         <div className="prompt-foot">
           <button
@@ -1019,7 +1042,7 @@ function Home({ initialMode = "auto" } = {}) {
                 ? "Select sources and approve excerpts above, then send your question."
                 : mode === "compare"
                   ? "Choose models above, then send your question."
-                  : "English, Urdu & Roman Urdu · Shift + Enter for a new line"}
+                  : null}
           </span>
         </div>
       </div>

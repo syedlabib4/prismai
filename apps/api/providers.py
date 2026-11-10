@@ -18,6 +18,7 @@ DEFINITIONS = {
     'google': {'label': 'Google · Gemini Flash Lite', 'key': 'GOOGLE_API_KEY', 'model': 'gemini-3.5-flash-lite'},
 }
 _cache = None
+_cooldowns = {}
 
 def catalog():
     return [{'id': k, 'provider': k, 'label': v['label'], 'model': os.getenv(k.upper() + '_MODEL', v['model']), 'configured': bool(os.getenv(v['key']) and (k != 'cloudflare' or os.getenv('CLOUDFLARE_ACCOUNT_ID'))), 'pricing': None} for k, v in DEFINITIONS.items()]
@@ -84,12 +85,53 @@ async def record(answer, usage=None, pricing=None):
         pass
     return cost
 
-async def generate(selection, messages, max_tokens=1200):
+async def completion(client, url, headers, body, on_delta=None, google=False):
+    emitted = False
+    async def forward(delta):
+        nonlocal emitted
+        emitted = True
+        await on_delta(delta)
+    for attempt in range(2):
+        response = await request_completion(client, url, headers, body, forward if on_delta else None, google)
+        if emitted or response.status_code not in [502, 503, 504] or attempt:
+            return response
+        await asyncio.sleep(.5)
+
+async def request_completion(client, url, headers, body, on_delta=None, google=False):
+    if on_delta is None:
+        return await client.post(url, headers=headers, json=body)
+    if google:
+        url = url.replace(':generateContent', ':streamGenerateContent?alt=sse')
+    else:
+        body = {**body, 'stream': True, 'stream_options': {'include_usage': True}}
+    pieces, usage = [], {}
+    async with client.stream('POST', url, headers=headers, json=body) as response:
+        if not response.is_success:
+            return httpx.Response(response.status_code, content=b'{}')
+        async for line in response.aiter_lines():
+            if not line.startswith('data:') or line[5:].strip() == '[DONE]':
+                continue
+            data = json.loads(line[5:])
+            if google:
+                delta = ''.join(p.get('text', '') for c in data.get('candidates', [])[:1] for p in c.get('content', {}).get('parts', []) if not p.get('thought'))
+                usage = data.get('usageMetadata') or usage
+            else:
+                delta = ''.join(c.get('delta', {}).get('content') or '' for c in data.get('choices', [])[:1])
+                usage = data.get('usage') or usage
+            if delta:
+                pieces.append(delta)
+                await on_delta(delta)
+    result = {'candidates': [{'content': {'parts': [{'text': ''.join(pieces)}]}}], 'usageMetadata': usage} if google else {'choices': [{'message': {'content': ''.join(pieces)}}], 'usage': usage}
+    return httpx.Response(200, json=result)
+
+async def generate(selection, messages, max_tokens=1200, on_delta=None):
     messages = [{**message, "content": mask(message["content"])} for message in messages]
     models = await model_catalog()
     entry = next((m for m in models if m['id'] == selection), None)
     if not entry or not entry['configured']:
         return {'ok': False, 'provider': selection, 'error': 'Provider is not configured.'}
+    if _cooldowns.get(selection, 0) > time.monotonic():
+        return {'ok': False, 'selection': selection, 'provider': entry['provider'], 'model': entry['model'], 'error': 'Provider is temporarily cooling down after a quota or availability error. Try another model.'}
     provider, started = entry['provider'], time.monotonic()
     definition = DEFINITIONS[provider]
     answer = {'selection': selection, 'provider': provider, 'model': entry['model'], 'ok': False}
@@ -101,13 +143,15 @@ async def generate(selection, messages, max_tokens=1200):
                 body = {'contents': [{'role': 'model' if m['role'] == 'assistant' else 'user', 'parts': [{'text': m['content']}]} for m in messages if m['role'] != 'system'], 'generationConfig': {'maxOutputTokens': max_tokens}}
                 if systems:
                     body['systemInstruction'] = {'parts': [{'text': systems}]}
-                response = await client.post(f'https://generativelanguage.googleapis.com/v1beta/models/{entry["model"]}:generateContent', headers={'x-goog-api-key': os.getenv(definition['key'], '')}, json=body)
+                response = await completion(client, f'https://generativelanguage.googleapis.com/v1beta/models/{entry["model"]}:generateContent', {'x-goog-api-key': os.getenv(definition['key'], '')}, body, on_delta, google=True)
             else:
                 base = definition.get('base') or f'https://api.cloudflare.com/client/v4/accounts/{os.getenv("CLOUDFLARE_ACCOUNT_ID", "")}/ai/v1'
                 body = {'model': entry['model'], 'messages': messages, 'max_completion_tokens' if provider == 'groq' else 'max_tokens': max_tokens}
-                response = await client.post(base + '/chat/completions', headers={'Authorization': 'Bearer ' + os.getenv(definition['key'], '')}, json=body)
+                response = await completion(client, base + '/chat/completions', {'Authorization': 'Bearer ' + os.getenv(definition['key'], '')}, body, on_delta)
             if not response.is_success:
                 answer['error'] = provider_error(response.status_code)
+                if response.status_code in [401, 402, 403, 429, 502, 503, 504]:
+                    _cooldowns[selection] = time.monotonic() + 60
             else:
                 data = response.json()
                 if provider == 'google':
@@ -126,11 +170,12 @@ async def generate(selection, messages, max_tokens=1200):
         answer['error'] = 'Provider unavailable. Please retry or select another model.'
     answer['latencyMs'] = round((time.monotonic() - started) * 1000)
     answer['estimatedCostUSD'] = await record(answer, usage, entry['pricing'])
+    print(json.dumps({'event': 'model_completed', 'provider': provider, 'ok': answer['ok'], 'latencyMs': answer['latencyMs'], 'tokens': usage.get('total_tokens'), 'estimatedCostUSD': answer['estimatedCostUSD']}))
     return answer
 
-async def chat(provider, messages, max_tokens=1200):
+async def chat(provider, messages, max_tokens=1200, on_delta=None):
     if provider != 'adaptive':
-        return await generate(provider, messages, max_tokens)
+        return await generate(provider, messages, max_tokens, on_delta=on_delta) if on_delta else await generate(provider, messages, max_tokens)
     models = await model_catalog()
     task = ['mistral', 'groq', 'google', 'openrouter', 'cloudflare'] if re.search(r'code|debug|function|algorithm', messages[-1]['content'], re.I) else ['groq', 'google', 'mistral', 'openrouter', 'cloudflare']
     order = task + [m['id'] for m in models if m['id'] not in task]
@@ -157,11 +202,16 @@ async def chat(provider, messages, max_tokens=1200):
     for _, name in sorted(enumerate(order), key=rank, reverse=True):
         if not any(m['id'] == name and m['configured'] for m in models):
             continue
-        answer = await generate(name, messages, max_tokens)
+        emitted = False
+        async def forward(delta):
+            nonlocal emitted
+            emitted = True
+            await on_delta(delta)
+        answer = await generate(name, messages, max_tokens, on_delta=forward) if on_delta else await generate(name, messages, max_tokens)
         attempts.append({'provider': name, 'ok': answer['ok'], 'error': answer.get('error')})
         if answer['ok']:
             return {**answer, 'routing': 'Weighted task prior, completion reliability, latency, estimated cost, and reviewed development accuracy when available. Unlabelled models use a neutral accuracy prior.', 'qualitySamples': quality.get(name, {}).get('samples', 0), 'attempts': attempts}
-        if len(attempts) >= 2:
+        if emitted or len(attempts) >= 3:
             break
     return {'ok': False, 'error': 'No selected provider completed the request.', 'attempts': attempts}
 

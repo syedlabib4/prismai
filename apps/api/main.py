@@ -5,6 +5,7 @@ import math
 import os
 import re
 import uuid
+import time
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
@@ -13,11 +14,12 @@ from bson import ObjectId
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pymongo.errors import DuplicateKeyError
 from starlette.concurrency import run_in_threadpool
 
 import core
+from content_policy import validate_urls, attachments
 from core import audit, calculate, cookie, current, database, digest, fail, issue, limit, mask, now, parse_json, password_hash, password_matches, workspace
 import knowledge
 import providers
@@ -54,6 +56,9 @@ async def internal_error(request, error):
 
 @app.middleware('http')
 async def security(request: Request, call_next):
+    started = time.monotonic()
+    request_id = uuid.uuid4().hex
+    request.state.request_id = request_id
     if request.method not in ['GET', 'HEAD', 'POST', 'DELETE', 'OPTIONS']:
         return json_response({'error': 'METHOD_NOT_ALLOWED'}, 405)
     if request.method in ['POST', 'DELETE']:
@@ -71,6 +76,13 @@ async def security(request: Request, call_next):
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-PrismAI-Backend'] = 'FastAPI'
+    response.headers['X-Request-ID'] = request_id
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    response.headers['Permissions-Policy'] = 'camera=(), geolocation=()'
+    if os.getenv('VERCEL') or os.getenv('NODE_ENV') == 'production':
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000'
+    route = request.scope.get('route')
+    print(json.dumps({'event': 'http_request', 'requestId': request_id, 'route': getattr(route, 'path', 'unmatched'), 'method': request.method, 'status': response.status_code, 'latencyMs': round((time.monotonic() - started) * 1000)}))
     return response
 
 async def body(request):
@@ -85,6 +97,15 @@ async def body(request):
         data = json.loads(raw)
         if not isinstance(data, dict):
             raise ValueError()
+        def check(value):
+            if isinstance(value, str):
+                validate_urls(value)
+            elif isinstance(value, list):
+                for item in value: check(item)
+            elif isinstance(value, dict):
+                for key, item in value.items():
+                    if key != 'data': check(item)
+        check(data)
         return data
     except (ValueError, UnicodeDecodeError):
         fail(400, 'INVALID_JSON')
@@ -118,6 +139,7 @@ async def session(request: Request, response: Response):
     db = await database()
     if await current(request, db):
         return {'ok': True}
+    await limit(db, 'session:' + digest(request.client.host if request.client else 'unknown'), auth=True)
     await issue(request, response, db)
     response.status_code = 201
     return {'ok': True, 'identity': 'private-browser-session'}
@@ -323,9 +345,56 @@ async def image_file(image_id: str, download: bool = False, context=Depends(work
 
 @app.post('/api/chat')
 async def chat(request: Request, context=Depends(workspace)):
-    db, owner = context
+    return await chat_response(request, context)
+
+@app.post('/api/chat/stream')
+async def chat_stream(request: Request, context=Depends(workspace)):
     data = await body(request)
+    async def events():
+        queue = asyncio.Queue(maxsize=64)
+        async def delta(value):
+            await queue.put({'type': 'delta', 'text': value})
+        async def produce():
+            started = time.monotonic()
+            outcome = 'cancelled'
+            try:
+                async with asyncio.timeout(120):
+                    result = await chat_response(request, context, data=data, on_delta=delta)
+                if isinstance(result, JSONResponse):
+                    outcome = 'failed'
+                    failure = json.loads(result.body)
+                    await queue.put({'type': 'error', 'error': failure.get('error', 'No model completed the request. Try another model.')})
+                else:
+                    outcome = 'completed'
+                    await queue.put({'type': 'done', 'answer': result})
+            except HTTPException as error:
+                outcome = 'rejected'
+                await queue.put({'type': 'error', 'error': str(error.detail)})
+            except TimeoutError:
+                outcome = 'timeout'
+                await queue.put({'type': 'error', 'error': 'Request timed out. Please try another model.'})
+            except Exception:
+                outcome = 'failed'
+                await queue.put({'type': 'error', 'error': 'Response interrupted. Please retry.'})
+            finally:
+                print(json.dumps({'event': 'chat_stream_ended', 'requestId': getattr(getattr(request, 'state', None), 'request_id', None), 'outcome': outcome, 'durationMs': round((time.monotonic() - started) * 1000)}))
+        task = asyncio.create_task(produce())
+        try:
+            while True:
+                event = await queue.get()
+                yield json.dumps(event) + '\n'
+                if event['type'] in ['done', 'error']:
+                    break
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+    return StreamingResponse(events(), media_type='application/x-ndjson', headers={'X-Accel-Buffering': 'no', 'Cache-Control': 'no-store'})
+
+async def chat_response(request, context, data=None, on_delta=None):
+    db, owner = context
+    data = data if data is not None else await body(request)
     raw = data.get('messages')
+    attachments(data.get('attachments'))
     if not isinstance(raw, list) or not 1 <= len(raw) <= 30:
         fail(400, 'Invalid conversation.')
     messages = []
@@ -333,6 +402,8 @@ async def chat(request: Request, context=Depends(workspace)):
         if not isinstance(message, dict) or message.get('role') not in ['user', 'assistant']:
             fail(400, 'Invalid message.')
         value = text(message.get('text'), 30000, 'Invalid message.', required=False)
+        attachments(message.get('attachments'))
+        validate_urls(value)
         messages.append({'role': message['role'], 'content': mask(value)})
     if sum(len(m['content']) for m in messages) > 30000 or messages[-1]['role'] != 'user':
         fail(400, 'Conversation exceeds limits. Start a new conversation.')
@@ -349,7 +420,8 @@ async def chat(request: Request, context=Depends(workspace)):
         answer = {'ok': True, 'text': 'Here is your generated image.', 'provider': 'cloudflare', 'model': images.MODEL,
                   'imageId': image_id, 'imageUrl': '/api/images/' + image_id, 'imageAlt': messages[-1]['content']}
     else:
-        answer = await providers.chat(provider, messages)
+        protected_messages = [{'role': 'system', 'content': 'Respect privacy placeholders such as [NAME REDACTED], [EMAIL REDACTED], [ADDRESS REDACTED], and [SECRET REDACTED]. For email, letter, or document drafts, keep these placeholders in the appropriate places so the user can fill them in privately after copying. Never guess or restore hidden values, and never ask the user to send passwords or API keys. If credentials are relevant, use placeholders and briefly tell the user to enter them only in their own secure destination. Continue helping with the requested draft; do not refuse merely because details were masked.'}] + messages
+        answer = await providers.chat(provider, protected_messages, on_delta=on_delta) if on_delta else await providers.chat(provider, protected_messages)
     if not answer['ok']:
         return json_response(answer, 502)
     conversation_id = data.get('conversationId', '')
@@ -386,22 +458,23 @@ async def compare(request: Request, context=Depends(workspace)):
 @app.get('/api/documents')
 async def documents(context=Depends(workspace)):
     db, owner = context
-    return json_response({'documents': await db.documents.find({'owner': owner}, {'owner': 0}).sort('createdAt', -1).limit(20).to_list(length=20)})
+    return json_response({'documents': await db.documents.find({'owner': owner}, {'owner': 0, 'text': 0}).sort('createdAt', -1).limit(20).to_list(length=20)})
 
 @app.post('/api/documents')
 async def upload(request: Request, context=Depends(workspace)):
     db, owner = context
     data = await body(request)
+    await limit(db, owner)
     if await db.documents.count_documents({'owner': owner}) >= 20:
         fail(409, 'Document limit reached. Remove a document first.')
     if data.get('allowEmbeddings') is True:
         await limit(db, owner)
     prepared = await knowledge.prepare(data)
-    doc = {'_id': str(uuid.uuid4()), 'owner': owner, 'name': mask(data['name']), 'text': prepared['text'], 'indexMode': prepared['indexMode'], 'truncated': prepared['truncated'], 'createdAt': now()}
+    doc = {'_id': str(uuid.uuid4()), 'owner': owner, 'name': mask(data['name']), 'text': prepared['text'], 'preview': prepared['text'][:240], 'indexMode': prepared['indexMode'], 'truncated': prepared['truncated'], 'createdAt': now()}
     await db.documents.insert_one(doc)
     await db.chunks.insert_many([{'_id': str(uuid.uuid4()), 'owner': owner, 'documentId': doc['_id'], 'index': i, **p} for i, p in enumerate(prepared['parts'])])
     await audit(db, owner, 'document_uploaded', {'format': data['name'].split('.')[-1], 'mode': prepared['indexMode'], 'chunks': len(prepared['parts'])})
-    return json_response({'document': {k: v for k, v in doc.items() if k != 'owner'}, 'warning': prepared['warning']}, 201)
+    return json_response({'document': {k: v for k, v in doc.items() if k not in ['owner', 'text']}, 'warning': prepared['warning']}, 201)
 
 @app.delete('/api/documents/{document_id}')
 async def remove_document(document_id: str, context=Depends(workspace)):
@@ -494,10 +567,10 @@ async def environments(request: Request, context=Depends(workspace)):
             return {'configured': False, 'online': False, 'templates': []}
         try:
             async with httpx.AsyncClient(timeout=6, follow_redirects=False) as client:
-                response = await client.get(origin.rstrip('/') + '/status', headers={'Authorization': 'Bearer ' + token})
+                response = await client.get(origin.rstrip('/') + '/status', params={'owner': owner}, headers={'Authorization': 'Bearer ' + token})
                 response.raise_for_status()
                 data = response.json()
-            return {'configured': True, 'online': True, 'origin': origin.rstrip('/'), 'templates': [t for t in data.get('templates', []) if t in ['ubuntu', 'alpine']], 'capacity': data.get('capacity', 1), 'active': data.get('active', 0)}
+            return {'configured': True, 'online': True, 'origin': origin.rstrip('/'), 'templates': [t for t in data.get('templates', []) if t in ['ubuntu', 'alpine']], 'capacity': data.get('capacity', 1), 'active': data.get('active', 0), 'memoryMB': data.get('memoryMB', 2048), 'cpus': data.get('cpus', 1), 'sessionMinutes': data.get('sessionMinutes', 60), 'ownSessionActive': data.get('ownSessionActive'), 'disconnectGraceSeconds': data.get('disconnectGraceSeconds', 20)}
         except Exception:
             return {'configured': True, 'online': False, 'templates': []}
     data = await body(request)

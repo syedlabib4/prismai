@@ -1,52 +1,4 @@
 (function () {
-  const words =
-    [
-      "zero",
-      "oh",
-      "one",
-      "two",
-      "three",
-      "four",
-      "five",
-      "six",
-      "seven",
-      "eight",
-      "nine",
-      "sifar",
-      "ek",
-      "aik",
-      "do",
-      "teen",
-      "char",
-      "chaar",
-      "panch",
-      "paanch",
-      "che",
-      "chay",
-      "saat",
-      "aath",
-      "nau",
-      "صفر",
-      "ایک",
-      "دو",
-      "تین",
-      "چار",
-      "پانچ",
-      "چھ",
-      "سات",
-      "آٹھ",
-      "نو",
-    ]
-      .sort((a, b) => b.length - a.length)
-      .join("|") + "|\\d";
-  const spoken = new RegExp(
-    "(?<![\\p{L}\\p{N}_])(?:" +
-      words +
-      ")(?:[\\s,._/\\-]+(?:" +
-      words +
-      ")){4,}(?![\\p{L}\\p{N}_])",
-    "giu",
-  );
   function normalize(value) {
     return String(value)
       .normalize("NFKC")
@@ -57,6 +9,14 @@
   }
   function mask(input) {
     let text = normalize(input);
+    text = text.replace(/((?<![\w\[])\b(?:(?:my name is|full name is|mera naam|mera nam)\s+|(?:full name|sender name|patient name|employee name|name)\s*[:=]\s*))([a-z][a-z '\u2019-]{1,79}?)(?=\s+(?:and|my|email|phone|please|hai|write|to|for|mera|meri)\b|[,;.!?\n]|$)/gi, '$1[NAME REDACTED]');
+    text = text.replace(/\b([Ii] am|[Ii]'m)\s+[A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){1,3}\b/g, '$1 [NAME REDACTED]');
+    text = text.replace(/((?<![\w\[])\b(?:(?:my address is|home address is)\s+|(?:home address|postal address|address)\s*[:=]\s*))([a-z0-9][^\r\n,;.!?\[\]]{3,119})/gi, '$1[ADDRESS REDACTED]');
+    text = text.replace(/(\b(?:phone|mobile|telephone|contact number)(?:\s+(?:number|is))?\s*[:=]?\s*)(\+?\d[\d ()-]{6,20}\d)/gi, '$1[PHONE REDACTED]');
+    text = text.replace(/(?<![\w+])\d{5}-\d{7}-(\d)\b/g, (_, last) => '*****-*******-' + last);
+    text = text.replace(/(?<![\w+])\d{12}(\d)(?!\d)/g, (_, last) => '*****-*******-' + last);
+    text = text.replace(/(?<!\w)\+\d{1,3}[ .-]?(?:\(\d{1,4}\)[ .-]?)?\d[\d .-]{5,17}\d(?!\w)/g, value => {const length=(value.match(/\d/g)||[]).length;return length>=7&&length<=15?'[PHONE REDACTED]':value;});
+    text = text.replace(/(?<!\w)\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(?!\w)/g, '[PHONE REDACTED]');
     text = text.replace(
       /-----BEGIN [^-\r\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\r\n]*PRIVATE KEY-----|$)/g,
       "[PRIVATE KEY REDACTED]",
@@ -85,11 +45,11 @@
       /\b(?:base64|hex)(?:[ -]encoded)?\s*[:=]\s*[a-z0-9+/=]{8,}/gi,
       "[ENCODED VALUE REDACTED]",
     );
-    text = text.replace(spoken, "[IDENTITY NUMBER REDACTED]");
+
     text = text.replace(
       /(\b(?:cnic|nicop|aadhaar|aadhar|ssn|sin|nino|passport|national\s+(?:id|identity|insurance)|social\s+security|identity\s+(?:card|number)|id\s+(?:card|number)|dni|nie|cpf|curp|pan|nif|tckn|citizen(?:ship)?\s+(?:id|number)|tax\s+(?:id|number)|residence\s+permit|iqama|emirates\s+id|b[ -]?form)\b(?:\s+(?:card|number|no\.?))?(?:\s+(?:is|hai))?\s*[:=#-]?\s*)([a-z0-9][a-z0-9 /_-]{2,38})/gi,
       (value, label, candidate) =>
-        /\d/.test(candidate) ? label + "[IDENTITY NUMBER REDACTED]" : value,
+        (candidate.match(/\d/g) || []).length >= 5 && /^[a-z]{0,5}\d/i.test(candidate) ? label + "[IDENTITY NUMBER REDACTED]" : value,
     );
     text = text.replace(/\b\d{5}-\d{7}-\d\b/g, "[CNIC REDACTED]");
     text = text.replace(/(?:\+92|0)3\d{2}[- ]?\d{7}\b/g, "[PHONE REDACTED]");

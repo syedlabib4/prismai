@@ -2,17 +2,6 @@
 import re
 import unicodedata
 
-DIGIT_WORDS = {
-    "zero": "0", "oh": "0", "one": "1", "two": "2", "three": "3",
-    "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
-    "sifar": "0", "ek": "1", "aik": "1", "do": "2", "teen": "3", "char": "4",
-    "chaar": "4", "panch": "5", "paanch": "5", "che": "6", "chay": "6",
-    "saat": "7", "aath": "8", "nau": "9", "صفر": "0", "ایک": "1",
-    "دو": "2", "تین": "3", "چار": "4", "پانچ": "5", "چھ": "6",
-    "سات": "7", "آٹھ": "8", "نو": "9",
-}
-WORD = "(?:" + "|".join(sorted(map(re.escape, DIGIT_WORDS), key=len, reverse=True)) + r"|\d)"
-SPOKEN = re.compile(r"(?<!\w)" + WORD + r"(?:[\s,._/\-]+" + WORD + r"){4,}(?!\w)", re.I)
 IDENTITY = re.compile(
     r"(?i)(\b(?:cnic|nicop|aadhaar|aadhar|ssn|sin|nino|passport|national\s+(?:id|identity|insurance)|"
     r"social\s+security|identity\s+(?:card|number)|id\s+(?:card|number)|"
@@ -37,6 +26,14 @@ def normalize(text):
 
 def protect(text):
     value = normalize(text)
+    value = re.sub(r"(?i)((?<![\w\[])\b(?:(?:my name is|full name is|mera naam|mera nam)\s+|(?:full name|sender name|patient name|employee name|name)\s*[:=]\s*))([a-z][a-z '\u2019-]{1,79}?)(?=\s+(?:and|my|email|phone|please|hai|write|to|for|mera|meri)\b|[,;.!?\n]|$)", r"\1[NAME REDACTED]", value)
+    value = re.sub(r"\b([Ii] am|[Ii]'m)\s+[A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){1,3}\b", r"\1 [NAME REDACTED]", value)
+    value = re.sub(r"(?i)((?<![\w\[])\b(?:(?:my address is|home address is)\s+|(?:home address|postal address|address)\s*[:=]\s*))([a-z0-9][^\r\n,;.!?\[\]]{3,119})", r"\1[ADDRESS REDACTED]", value)
+    value = re.sub(r"(?i)(\b(?:phone|mobile|telephone|contact number)(?:\s+(?:number|is))?\s*[:=]?\s*)(\+?\d[\d ()-]{6,20}\d)", r"\1[PHONE REDACTED]", value)
+    value = re.sub(r"(?<![\w+])\d{5}-\d{7}-(\d)\b", lambda m: '*****-*******-' + m[1], value)
+    value = re.sub(r"(?<![\w+])\d{12}(\d)(?!\d)", lambda m: '*****-*******-' + m[1], value)
+    value = re.sub(r"(?<!\w)\+\d{1,3}[ .-]?(?:\(\d{1,4}\)[ .-]?)?\d[\d .-]{5,17}\d(?!\w)", lambda m: '[PHONE REDACTED]' if 7 <= len(re.findall(r'\d', m[0])) <= 15 else m[0], value)
+    value = re.sub(r"(?<!\w)\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(?!\w)", '[PHONE REDACTED]', value)
     value = re.sub(r"-----BEGIN [^-\r\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\r\n]*PRIVATE KEY-----|$)",
                    "[PRIVATE KEY REDACTED]", value)
     value = SECRET.sub(lambda m: m[1].rstrip(" :=\t") + "=[SECRET REDACTED]", value)
@@ -47,10 +44,10 @@ def protect(text):
     value = re.sub(r"(?i)[\w.+-]+\s*(?:@|\[at\]|\(at\)|\sat\s)\s*[\w-]+(?:\s*(?:\.|\[dot\]|\(dot\)|\sdot\s)\s*[\w-]+)+",
                    "[EMAIL REDACTED]", value)
     value = re.sub(r"(?i)\b(?:base64|hex)(?:[ -]encoded)?\s*[:=]\s*[a-z0-9+/=]{8,}", "[ENCODED VALUE REDACTED]", value)
-    value = SPOKEN.sub("[IDENTITY NUMBER REDACTED]", value)
+
     def identity(match):
         candidate = match[2]
-        if re.search(r"\d", candidate):
+        if len(re.findall(r"\d", candidate)) >= 5 and re.match(r"[a-z]{0,5}\d", candidate, re.I):
             return match[1] + "[IDENTITY NUMBER REDACTED]"
         return match[0]
     value = IDENTITY.sub(identity, value)

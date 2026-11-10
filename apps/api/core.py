@@ -107,11 +107,8 @@ async def audit(db, owner, event, details=None):
 
 def mask(text):
     text = normalize(text)
-    # Contextual cues avoid treating every capitalized phrase as a person's name.
-    text = re.sub(r'(?im)(\b(?:my name is|patient name|employee name|full name|name)\s*[:=]?\s+)[A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){0,3}', lambda m: m[1] + '[NAME REDACTED]', text)
-    text = re.sub(r'(?i)(\b(?:mera naam|mera nam)\s+)[a-z]+(?:\s+[a-z]+){0,2}(?=\s+hai\b)', lambda m: m[1] + '[NAME REDACTED]', text)
     text = re.sub(r'[\w.+-]+@[\w.-]+\.[a-z]{2,}', '[EMAIL REDACTED]', str(text), flags=re.I)
-    text = re.sub(r'\b\d{5}-\d{7}-\d\b', '[CNIC REDACTED]', text)
+    text = re.sub(r'\b\d{5}-\d{7}-(\d)\b', lambda m: '*****-*******-' + m[1], text)
     text = re.sub(r'(?:\+92|0)3\d{2}[- ]?\d{7}\b', '[PHONE REDACTED]', text)
     text = re.sub(r'\b(?:gsk_|sk-or-v1-|mstrl_|cfut_)[A-Za-z0-9_-]{16,}', '[API KEY REDACTED]', text)
     text = re.sub(r'''\b(password|api[_ -]?key|secret|access[_ -]?token)\s*[:=]\s*["']?[^\s"']{6,}["']?''', lambda m: m[1] + '=[SECRET REDACTED]', text, flags=re.I)
