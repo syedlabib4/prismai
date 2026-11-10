@@ -1,5 +1,12 @@
 // Executable game source is isolated in an opaque-origin iframe, never in React.
 export function prepareGame(source) {
+  source=String(source).replace(/\r\n?/g,'\n');
+  if (source.includes('const cols = 20, rows = 20;') && source.includes("overlay.classList.remove('hidden')")) {
+    source=source.replace('    paused = false;\n    gameOver = false;', '    paused = true;\n    gameOver = false;')
+      .replace("pauseBtn.textContent = 'Pause';", "pauseBtn.textContent = 'Start';")
+      .replace('    if (gameOver) return;\n    let nd;', "    if (gameOver) return;\n    if(e.key.startsWith('Arrow')){e.preventDefault();paused=false;pauseBtn.textContent='Pause';}\n    let nd;")
+      .replace("      e.preventDefault();\n      const d = btn.dataset.dir;", "      e.preventDefault();\n      if(gameOver)return;paused=false;pauseBtn.textContent='Pause';\n      const d = btn.dataset.dir;");
+  }
   if (source.includes('const GRID = 20;') && source.includes('const initGame = () => {') && source.includes('const loop = (ts) => {')) {
     source = source.replace('const GRID = 20;', 'const GRID = 20; let prismFrameId=null;')
       .replace('const initGame = () => {', 'const initGame = () => { if(prismFrameId!==null)cancelAnimationFrame(prismFrameId);')
@@ -32,7 +39,8 @@ export function prepareGame(source) {
   const bridge = doc.createElement('script'); bridge.setAttribute('nonce',nonce);
   sizing.textContent += 'body{font-family:system-ui,sans-serif!important}button:not(.cell):not([role=gridcell]){min-height:44px;border:1px solid #42638f!important;border-radius:10px!important;background:#172d4a!important;color:#f0f6ff!important;font:600 14px system-ui!important;padding:10px 16px!important;cursor:pointer}button:focus-visible{outline:3px solid #65b5ff!important;outline-offset:3px}#controls{margin:6px 0!important}#instructions{font-size:13px;margin:4px 0!important}#instructions p{margin:4px!important}#touchControls{gap:6px;margin:8px 0!important}.dirBtn{width:44px!important;height:44px!important;font-size:20px!important;padding:0!important}h1{font-size:clamp(20px,3vw,28px)!important;margin:8px 0!important}canvas{border-radius:12px}';
   bridge.textContent = "window.addEventListener('error',e=>parent.postMessage({type:'prism-game-error',message:String(e.message).slice(0,180)},'*'));window.addEventListener('message',e=>{if(e.source===parent&&e.data&&e.data.type==='prism-preview-size'){document.documentElement.dataset.prismFullscreen=String(e.data.fullscreen===true);requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')));}});window.addEventListener('load',()=>{const c=document.querySelector('canvas');if(!c)return;const resize=()=>{const r=c.getBoundingClientRect();const other=Math.max(0,document.body.scrollHeight-r.height);const ratio=c.width/c.height;const w=Math.max(120,Math.min(innerWidth-32,(innerHeight-other-24)*ratio));c.style.width=w+'px';c.style.height=w/ratio+'px';};resize();window.addEventListener('resize',resize);});";
-  sizing.textContent += '[hidden]{display:none!important}';
+  sizing.textContent += '[hidden]{display:none!important}#overlay[role=dialog]:not(.hidden):not([hidden]){display:flex!important}#controls button[data-dir]{display:inline-flex!important;align-items:center;justify-content:center}';
+  bridge.textContent += "const prismMovementKeys=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d'];const prismDismiss=()=>{const n=document.getElementById('instructions');if(n)n.hidden=true;};window.addEventListener('keydown',e=>{if(prismMovementKeys.includes(e.key)&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)){e.preventDefault();prismDismiss();}},{capture:true});document.addEventListener('pointerdown',e=>{if(e.target.closest('canvas,[data-dir],.cell,[role=gridcell]'))prismDismiss();},{capture:true});window.addEventListener('message',e=>{if(e.source!==parent||e.data?.type!=='prism-game-key'||!prismMovementKeys.includes(e.data.key))return;document.dispatchEvent(new KeyboardEvent(e.data.up?'keyup':'keydown',{key:e.data.key,code:e.data.code,bubbles:true,cancelable:true,repeat:!!e.data.repeat}));});";
   doc.head.append(sizing,bridge);
   const policy = doc.createElement('meta'); policy.httpEquiv='Content-Security-Policy';
   policy.content=`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src data:; media-src 'none'; connect-src 'none'; font-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;

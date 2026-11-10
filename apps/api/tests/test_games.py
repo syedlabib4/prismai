@@ -67,3 +67,23 @@ def test_auto_prefers_primary_reasoning_model(monkeypatch):
     monkeypatch.setattr(games.providers,'chat',chat)
     _,model=asyncio.run(games.generate('Create Pong'))
     assert model=='primary' and calls==['groq','groq']
+
+def test_create_never_reuses_previous_id(monkeypatch):
+    assets=Collection()
+    set_body(monkeypatch,{'id':'previous-game','operation':'create','prompt':'Create Pong'})
+    async def no_limit(*a,**kw):pass
+    async def generate(*a,**kw):
+        assert a[2] is None
+        return HTML.replace('<body>','<head><title>Pong</title></head><body>'),'test'
+    monkeypatch.setattr(main,'limit',no_limit)
+    monkeypatch.setattr(games,'generate',generate)
+    asyncio.run(main.generate_game(None,(SimpleNamespace(assets=assets),'one')))
+    query,update=assets.updates[0]
+    assert query['_id']!='previous-game'
+    assert update['$set']['name']=='Pong'
+
+def test_revision_requires_saved_game(monkeypatch):
+    set_body(monkeypatch,{'operation':'revise','prompt':'Change colour'})
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(main.generate_game(None,(SimpleNamespace(assets=Collection()),'one')))
+    assert e.value.status_code==400

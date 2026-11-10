@@ -22,6 +22,8 @@ async def generate(prompt, provider='adaptive', previous=None):
         'Use inline CSS, inline classic JavaScript and canvas or DOM, no libraries, imports, external resources, URLs, fetch, storage, forms, popups, navigation, workers or service workers. '
         'Use addEventListener rather than inline event attributes. Include an accessible title, matching document title and visible h1, game-specific instructions and game-over state. '
         'Controls must suit the requested game: Tic Tac Toe uses nine clickable labelled cells and New round, no directional arrows or animation pause; '
+        'Action games must wait at a Ready/Start state until Start or the first direction input, not immediately kill an idle player. Keyboard controls must preventDefault to stop page scrolling. '
+        'Use a dismissible instruction panel outside the playfield; hide it on first valid movement. Game-over overlays must become visible and a restarted round must hide them. Never hide touch controls for reduced-motion users. '
         'memory games use clickable cards and New game; Snake/Pong/platformers use appropriate keyboard and touch movement controls, start/pause/restart and score. '
         'Do not add irrelevant controls, blank touch buttons, or invisible control overlays. Do not require Start before a turn-based board game can be played. '
         'Make it responsive and playable with keyboard and large on-screen touch buttons. Use requestAnimationFrame, delta time, bounded objects, pause on visibilitychange, and no busy loops. '

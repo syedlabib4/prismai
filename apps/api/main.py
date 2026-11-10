@@ -317,8 +317,13 @@ async def generate_game(request: Request, context=Depends(workspace)):
     provider = data.get('provider', 'adaptive')
     if not isinstance(provider, str) or provider != 'adaptive' and not any(p['id'] == provider for p in await providers.model_catalog()):
         fail(400, 'Choose an available model.')
+    operation=data.get('operation')
+    if operation not in [None,'create','revise']:
+        fail(400, 'Choose new game or edit current game.')
+    if operation == 'revise' and not data.get('id'):
+        fail(400, 'Choose a saved game to edit.')
     old = None
-    if data.get('id'):
+    if data.get('id') and operation != 'create':
         old = await db.assets.find_one({'_id': text(data['id'], 80, 'Invalid game.'), 'owner':owner, 'kind':'game'})
         if not old:
             fail(404, 'Game not found.')
