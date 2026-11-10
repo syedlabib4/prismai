@@ -107,11 +107,15 @@ export function Notice({ children }) {
     </p>
   ) : null;
 }
+export function privatePlaceholders(text) {
+  const labels = {NAME:'Name', EMAIL:'Email address', PHONE:'Phone number', ADDRESS:'Address', SECRET:'Password or secret', 'API KEY':'API key', 'PRIVATE KEY':'Private key', TOKEN:'Access token'};
+  return String(text || '').replace(/\[(NAME|EMAIL|PHONE|ADDRESS|SECRET|API KEY|PRIVATE KEY|TOKEN) REDACTED\]/g, (_, kind) => '[' + labels[kind] + ']');
+}
 export function Rich({ text }) {
   const [html, setHTML] = useState("");
   useEffect(() => {
     const clean = DOMPurify.sanitize(
-      marked.parse(String(text || ""), { gfm: true }),
+      marked.parse(privatePlaceholders(text), { gfm: true }),
       {
         USE_PROFILES: { html: true },
         FORBID_TAGS: [

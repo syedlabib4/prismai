@@ -35,6 +35,7 @@ import {
   AppContext,
   api,
   streamChat,
+  privatePlaceholders,
   Notice,
   Rich,
   ModelSelect,
@@ -42,7 +43,7 @@ import {
   useApp,
   useTask,
 } from "./shared";
-import { Comparison, Knowledge, Verification, Environments } from "./modules";
+import { Comparison, Knowledge, Environments } from "./modules";
 const SlideBuilder = dynamic(() => import("./SlideBuilder"), {loading:()=> <p role="status">Loading slide editor…</p>});
 import BrandMark from "./BrandMark";
 const Analytics = dynamic(() => import("./analytics"), {loading:()=> <p role="status">Loading data tools…</p>});
@@ -67,7 +68,6 @@ const routes = [
   ["knowledge", "Knowledge base", Library],
   ["analytics", "Data analytics", ChartColumn],
   ["environments", "OS environments", Monitor],
-  ["verification", "Answer verification", BadgeCheck],
 ];
 export default function Workspace() {
   const [route, setRoute] = useState("workspace"),
@@ -326,7 +326,6 @@ export default function Workspace() {
     knowledge: <Knowledge />,
     analytics: <Analytics />,
     environments: <Environments />,
-    verification: <Verification />,
   };
   return (
     <AppContext.Provider value={context}>
@@ -720,7 +719,7 @@ function Home({ initialMode = "auto" } = {}) {
     }
     const safePrompt = mask(prompt.trim());
     if (safePrompt !== prompt.trim())
-      ctx.notify("Sensitive information was masked before sending.");
+      ctx.notify("Personal details were replaced with placeholders. Fill them in privately after copying your draft.");
     const outgoing = [...ctx.messages, { role: "user", text: safePrompt }];
     setPrompt("");
     ctx.setMessages(outgoing);
@@ -796,20 +795,9 @@ function Home({ initialMode = "auto" } = {}) {
               {m.role === "assistant" ? (
                 <>
                   <div className="message-label">
-                    PrismAI <CopyButton text={m.text} />
+                    PrismAI <CopyButton text={privatePlaceholders(m.text)} />
                   </div>
                   <Rich text={mask(m.text)} />
-                  {!m.imageId && (
-                    <button
-                      className="verify-response"
-                      onClick={() => {
-                        ctx.setReview({ answer: mask(m.text), evidence: "" });
-                        ctx.navigate("verification");
-                      }}
-                    >
-                      <BadgeCheck size={15} /> Check answer
-                    </button>
-                  )}
                   {m.imageId && /^[a-f0-9-]{36}$/.test(m.imageId) && (
                     <figure className="generated-image">
                       <img
@@ -829,15 +817,10 @@ function Home({ initialMode = "auto" } = {}) {
                       </figcaption>
                     </figure>
                   )}
-                  {m.provider && (
-                    <p className="tiny">
-                      {m.provider} · {m.model}
-                      {!m.imageId && " · Not independently verified"}
-                    </p>
-                  )}
+
                 </>
               ) : (
-                m.text
+                privatePlaceholders(m.text)
               )}
             </article>
           ))}
@@ -1022,7 +1005,7 @@ function Home({ initialMode = "auto" } = {}) {
           <section className="privacy-preview privacy-card" aria-label="Privacy protection">
             <div className="privacy-card-heading"><span className="privacy-card-icon"><ShieldCheck size={18}/></span><div><strong>Personal details protected</strong><p>Recognised details will be replaced before sending.</p></div><span className="privacy-card-badge">Masking on</span></div>
             <p className="privacy-card-guidance">{/(?:SECRET|API KEY|PRIVATE KEY|TOKEN) REDACTED/.test(mask(prompt)) ? 'Keep passwords and API keys out of chat. Use placeholders, then enter credentials only in your own secure destination.' : 'Your draft can use placeholders. Fill in your details privately after copying it.'}</p>
-            <details><summary>View protected message</summary><pre>{mask(prompt)}</pre></details>
+            <details><summary>View protected message</summary><pre>{privatePlaceholders(mask(prompt))}</pre></details>
           </section>
         )}
         <div className="prompt-foot">

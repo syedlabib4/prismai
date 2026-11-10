@@ -26,7 +26,7 @@ def normalize(text):
 
 def protect(text):
     value = normalize(text)
-    value = re.sub(r"(?i)((?<![\w\[])\b(?:(?:my name is|full name is|mera naam|mera nam)\s+|(?:full name|sender name|patient name|employee name|name)\s*[:=]\s*))([a-z][a-z '\u2019-]{1,79}?)(?=\s+(?:and|my|email|phone|please|hai|write|to|for|mera|meri)\b|[,;.!?\n]|$)", r"\1[NAME REDACTED]", value)
+    value = re.sub(r"(?i)((?<![\w\[])\b(?:(?:my name is|full name is|with my name|under my name|my name|mera naam|mera nam)\s+|(?:full name|sender name|patient name|employee name|name)\s*[:=]\s*))([a-z][a-z '\u2019-]{1,79}?)(?=\s+(?:and|my|email|phone|please|hai|write|to|for|mera|meri)\b|[,;.!?\n]|$)", r"\1[NAME REDACTED]", value)
     value = re.sub(r"\b([Ii] am|[Ii]'m)\s+[A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){1,3}\b", r"\1 [NAME REDACTED]", value)
     value = re.sub(r"(?i)((?<![\w\[])\b(?:(?:my address is|home address is)\s+|(?:home address|postal address|address)\s*[:=]\s*))([a-z0-9][^\r\n,;.!?\[\]]{3,119})", r"\1[ADDRESS REDACTED]", value)
     value = re.sub(r"(?i)(\b(?:phone|mobile|telephone|contact number)(?:\s+(?:number|is))?\s*[:=]?\s*)(\+?\d[\d ()-]{6,20}\d)", r"\1[PHONE REDACTED]", value)

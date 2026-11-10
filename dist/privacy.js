@@ -9,7 +9,7 @@
   }
   function mask(input) {
     let text = normalize(input);
-    text = text.replace(/((?<![\w\[])\b(?:(?:my name is|full name is|mera naam|mera nam)\s+|(?:full name|sender name|patient name|employee name|name)\s*[:=]\s*))([a-z][a-z '\u2019-]{1,79}?)(?=\s+(?:and|my|email|phone|please|hai|write|to|for|mera|meri)\b|[,;.!?\n]|$)/gi, '$1[NAME REDACTED]');
+    text = text.replace(/((?<![\w\[])\b(?:(?:my name is|full name is|with my name|under my name|my name|mera naam|mera nam)\s+|(?:full name|sender name|patient name|employee name|name)\s*[:=]\s*))([a-z][a-z '\u2019-]{1,79}?)(?=\s+(?:and|my|email|phone|please|hai|write|to|for|mera|meri)\b|[,;.!?\n]|$)/gi, '$1[NAME REDACTED]');
     text = text.replace(/\b([Ii] am|[Ii]'m)\s+[A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){1,3}\b/g, '$1 [NAME REDACTED]');
     text = text.replace(/((?<![\w\[])\b(?:(?:my address is|home address is)\s+|(?:home address|postal address|address)\s*[:=]\s*))([a-z0-9][^\r\n,;.!?\[\]]{3,119})/gi, '$1[ADDRESS REDACTED]');
     text = text.replace(/(\b(?:phone|mobile|telephone|contact number)(?:\s+(?:number|is))?\s*[:=]?\s*)(\+?\d[\d ()-]{6,20}\d)/gi, '$1[PHONE REDACTED]');
