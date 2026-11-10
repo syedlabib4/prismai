@@ -818,7 +818,7 @@ function Home({ initialMode = "auto" } = {}) {
                         loading="lazy"
                       />
                       <figcaption>
-                        <span>AI-generated · FLUX.1 Schnell</span>
+                        <span>AI-generated image</span>
                         <a
                           className="secondary"
                           href={"/api/images/" + m.imageId + "?download=true"}

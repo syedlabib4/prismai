@@ -414,10 +414,13 @@ async def chat_response(request, context, data=None, on_delta=None):
     wants_image = data.get('mode') == 'image' or data.get('mode', 'auto') == 'auto' and images.image_intent(messages[-1]['content'])
     if wants_image:
         await limit(db, owner, units=5)
-        image_data, mime = await images.generate(messages[-1]['content'])
+        image_model = data.get('imageModel', 'cloudflare')
+        if not isinstance(image_model, str):
+            fail(400, 'Invalid image model.')
+        image_data, mime = await images.generate(messages[-1]['content'], image_model)
         image_id = str(uuid.uuid4())
         await db.images.insert_one({'_id': image_id, 'owner': owner, 'data': image_data, 'mime': mime, 'createdAt': now()})
-        answer = {'ok': True, 'text': 'Here is your generated image.', 'provider': 'cloudflare', 'model': images.MODEL,
+        answer = {'ok': True, 'text': 'Here is your generated image.', 'provider': 'pollinations' if image_model in images.POLLINATIONS_MODELS else 'cloudflare', 'model': images.POLLINATIONS_MODELS.get(image_model, images.MODEL),
                   'imageId': image_id, 'imageUrl': '/api/images/' + image_id, 'imageAlt': messages[-1]['content']}
     else:
         protected_messages = [{'role': 'system', 'content': 'Respect privacy placeholders such as [NAME REDACTED], [EMAIL REDACTED], [ADDRESS REDACTED], and [SECRET REDACTED]. For email, letter, or document drafts, keep these placeholders in the appropriate places so the user can fill them in privately after copying. Never guess or restore hidden values, and never ask the user to send passwords or API keys. If credentials are relevant, use placeholders and briefly tell the user to enter them only in their own secure destination. Continue helping with the requested draft; do not refuse merely because details were masked.'}] + messages

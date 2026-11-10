@@ -17,7 +17,7 @@ import Illustration from "./Illustration";
 export function CreativeStudio({initialTab = "image"} = {}) {
   const ctx = useApp(), task = useTask();
   const [tab, setTab] = useState(initialTab), [prompt, setPrompt] = useState(""),
-    [count, setCount] = useState(1), [ratio, setRatio] = useState("1:1"),
+    [count, setCount] = useState(1), [ratio, setRatio] = useState("1:1"), [imageModel, setImageModel] = useState("cloudflare"),
     [results, setResults] = useState([]), [videoSource, setVideoSource] = useState(""),
     [videoBusy, setVideoBusy] = useState(false), [progress, setProgress] = useState("");
   async function cropImage(imageId, targetRatio) {
@@ -41,23 +41,23 @@ export function CreativeStudio({initialTab = "image"} = {}) {
         const requestedRatio = ratio;
         for(let index=0;index<count;index++) {
           setProgress(`Creating image ${index+1} of ${count}…`);
-          const result = await api("chat", {mode:"image",provider:"adaptive",messages:[{role:"user",text:prompt}],masking:true});
+          const result = await api("chat", {mode:"image",imageModel,provider:"adaptive",messages:[{role:"user",text:prompt}],masking:true});
           const preview = await cropImage(result.imageId, requestedRatio);
-          setResults(current => [{id:result.imageId,preview,prompt,ratio:requestedRatio},...current]);
+          setResults(current => [{id:result.imageId,preview,prompt,model:result.model,ratio:requestedRatio},...current]);
         }
         setProgress("");
       });}}>
         <label className="field">Your image<textarea rows={6} required maxLength={2048} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="A glass perfume bottle on dark stone, soft blue rim lighting, editorial product photography…"/></label>
-        <label className="field">Model<select aria-label="Image model"><option>FLUX.1 Schnell · Cloudflare</option></select></label>
+        <label className="field">Model<select aria-label="Image model" value={imageModel} disabled={task.busy} onChange={e=>setImageModel(e.target.value)}><option value="cloudflare">FLUX.1 Schnell · Cloudflare</option><option value="pollinations-zimage">Z-Image Turbo · Pollinations</option><option value="pollinations-flux">FLUX 1.1 Pro · Pollinations</option></select></label>
         <fieldset disabled={task.busy}><legend>Output shape</legend><div className="creative-segments">{["16:9","4:3","1:1","3:4","9:16"].map(value=><button key={value} type="button" aria-pressed={ratio===value} onClick={()=>setRatio(value)}>{value}</button>)}</div></fieldset>
         <p className="tiny">Shapes use a centered crop of the generated image. The original is saved in your Library.</p>
         <fieldset disabled={task.busy}><legend>Images per request</legend><div className="creative-segments">{[1,2,3,4].map(value=><button type="button" key={value} aria-pressed={count===value} onClick={()=>setCount(value)}>×{value}</button>)}</div></fieldset>
         <button className="primary" disabled={!ctx.ready || task.busy || !prompt.trim()}>{task.busy ? progress : `Generate ${count === 1 ? "image" : count+" images"}`}</button>
-        <Notice>{task.error}</Notice><p className="tiny">Each image uses a separate generation request.</p>
+        <Notice>{task.error}</Notice><p className="tiny">Each image uses a separate generation request. Pollinations uses your available Quest credits; generation stops when credits run out.</p>
       </form>
       <section className="creative-gallery" aria-label="Generated images" aria-live="polite">
         {!results.length && <div className="creative-empty"><Illustration name="creative"/><h2>Make something worth a second look.</h2><p>Describe your subject, lighting and style. Your images will appear here.</p><span>FLUX.1 Schnell · Image generation</span></div>}
-        {results.map((result,index)=><article className="panel creative-result" key={result.id+index}><img src={result.preview} alt={result.prompt}/><div className="creative-result-info"><span>{result.ratio} · FLUX.1 Schnell</span><p>{result.prompt}</p><div className="result-actions"><a className="secondary" href={result.preview} download="prismai-image.png"><Download size={15}/> Download</a><button disabled={videoBusy} onClick={()=>{setVideoSource(result.preview);setTab("video");}}><Film size={15}/> Animate image</button></div></div></article>)}
+        {results.map((result,index)=><article className="panel creative-result" key={result.id+index}><img src={result.preview} alt={result.prompt}/><div className="creative-result-info"><span>{result.ratio} · {result.model}</span><p>{result.prompt}</p><div className="result-actions"><a className="secondary" href={result.preview} download="prismai-image.png"><Download size={15}/> Download</a><button disabled={videoBusy} onClick={()=>{setVideoSource(result.preview);setTab("video");}}><Film size={15}/> Animate image</button></div></div></article>)}
       </section>
     </div>
     <div hidden={tab !== "video"}><VideoStudio initialSource={videoSource} onBusyChange={setVideoBusy}/></div>
